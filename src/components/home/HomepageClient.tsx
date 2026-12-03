@@ -38,10 +38,8 @@ import { MotionCard } from "@/components/motion/MotionCard";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
 import { FloatingDispatchWidget } from "@/components/motion/FloatingDispatchWidget";
 import { COPY, useLocale } from "@/lib/i18n";
-import {
-  OFFICIAL_OFFICES_AND_CONTACTS,
-  OFFICIAL_THIRTEEN_SERVICES,
-} from "@/lib/company-profile";
+import { useHomepageServices } from "@/lib/homepage-services-store";
+import { OFFICIAL_OFFICES_AND_CONTACTS } from "@/lib/company-profile";
 import type { JobPostingDTO, SiteSettingDTO } from "@/lib/types";
 
 interface HomepageClientProps {
@@ -305,6 +303,7 @@ const INDUSTRIES = [
 export function HomepageClient({ settings, featuredJobs }: HomepageClientProps) {
   const { locale } = useLocale();
   const t = COPY[locale];
+  const managedServices = useHomepageServices();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const heroSectionRef = useRef<HTMLElement>(null);
@@ -986,12 +985,12 @@ export function HomepageClient({ settings, featuredJobs }: HomepageClientProps) 
                       <optgroup
                         label={
                           locale === "id"
-                            ? "13 Ruang Lingkup Layanan Resmi"
-                            : "Full Scope — 13 Official Services"
+                            ? "Ruang Lingkup Layanan Resmi"
+                            : "Full Scope — Official Services"
                         }
                       >
-                        {OFFICIAL_THIRTEEN_SERVICES.map((s) => (
-                          <option key={`scope-${s.code}`} value={s.title}>
+                        {managedServices.map((s) => (
+                          <option key={`scope-${s.code}-${s.title}`} value={s.title}>
                             {s.title}
                           </option>
                         ))}

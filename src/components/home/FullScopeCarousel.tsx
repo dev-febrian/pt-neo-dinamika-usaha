@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Compass } from "lucide-react";
 import { WordRevealHeading } from "@/components/motion/WordRevealHeading";
-import { OFFICIAL_THIRTEEN_SERVICES } from "@/lib/company-profile";
+import { useHomepageServices } from "@/lib/homepage-services-store";
 import { COPY, useLocale } from "@/lib/i18n";
 
 const EXECUTIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -15,15 +15,13 @@ interface FullScopeCarouselProps {
 }
 
 /**
- * Complete Scope of 13 Official Services — Swiss Architectural Hairline Grid
- * Clean typographic bento/index grid designed specifically for text-only services:
- * - 13 numbered service cells (1..13) separated by crisp 1px architectural gridlines
- * - Sealed by a 2-column Deep Royal Navy custom-consultation cell so desktop (3x5)
- *   and tablet (2x7) form a perfectly balanced rectangle with zero orphan gaps
+ * Complete Scope of Official Services — Swiss Architectural Hairline Grid
+ * Synchronized live with Admin Site Settings Service Catalog Manager.
  */
 export function FullScopeCarousel({ onSelectService }: FullScopeCarouselProps) {
   const { locale } = useLocale();
   const t = COPY[locale].fullScope;
+  const services = useHomepageServices();
 
   return (
     <section className="bg-white py-20 lg:py-24">
@@ -51,7 +49,7 @@ export function FullScopeCarousel({ onSelectService }: FullScopeCarouselProps) {
            ========================================================= */}
         <div className="mt-10 overflow-hidden rounded-3xl border border-slate-200/90 bg-slate-200/75 shadow-[0_24px_60px_-34px_rgba(11,44,95,0.14)]">
           <div className="grid grid-cols-1 gap-px sm:grid-cols-2 lg:grid-cols-3">
-            {OFFICIAL_THIRTEEN_SERVICES.map((srv, idx) => (
+            {services.map((srv, idx) => (
               <motion.div
                 key={srv.code}
                 initial={{ opacity: 0, y: 14 }}

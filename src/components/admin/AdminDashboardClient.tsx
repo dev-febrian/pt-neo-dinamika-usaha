@@ -1,31 +1,31 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
   BadgeCheck,
-  BookOpen,
+  BarChart3,
   BotMessageSquare,
   Briefcase,
   CheckCircle2,
-  Database,
-  Download,
+  ChevronDown,
+  ClipboardCheck,
   ExternalLink,
+  FileDown,
   Inbox,
-  LayoutDashboard,
   LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
-  Save,
+  Search,
   Settings,
   ShieldAlert,
-  Sparkles,
-  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import type {
-  AdminUserDTO,
   AiChatLogDTO,
   AiKnowledgeEntryDTO,
   ApplicationStatus,
@@ -40,29 +40,81 @@ import type {
   SurveyCertificateDTO,
   SurveyInquiryDTO,
 } from "@/lib/types";
+import type {
+  AdminDashboardClientProps,
+  AdminTabKey,
+  AnalyticsRange,
+  ConfirmDialogState,
+} from "@/components/admin/admin-types";
+import { exportRowsToCsv } from "@/components/admin/admin-types";
+import {
+  AdminCommandPalette,
+  AdminConfirmModal,
+  type CommandPaletteItem,
+} from "@/components/admin/AdminPrimitives";
+import { AdminAnalyticsOverview } from "@/components/admin/AdminAnalyticsOverview";
+import { AdminApprovalCenter } from "@/components/admin/AdminApprovalCenter";
+import {
+  ApplicantsTab,
+  InquiriesTab,
+  JobsTab,
+} from "@/components/admin/AdminOperationsTabs";
+import {
+  AiTrainingTab,
+  CertificatesTab,
+} from "@/components/admin/AdminRegistryAiTabs";
+import { AuditTab, SettingsTab } from "@/components/admin/AdminGovernanceTabs";
 
-interface AdminDashboardClientProps {
-  user: AdminUserDTO;
-  storageMode: "postgresql" | "dev-preview";
-  initialSettings: SiteSettingDTO;
-  initialJobs: JobPostingDTO[];
-  initialApplications: JobApplicationDTO[];
-  initialInquiries: SurveyInquiryDTO[];
-  initialCertificates: SurveyCertificateDTO[];
-  initialAiKnowledge: AiKnowledgeEntryDTO[];
-  initialAiChatLogs: AiChatLogDTO[];
-  initialAuditLogs: AuditLogDTO[];
-}
+const VALID_TABS: AdminTabKey[] = [
+  "overview",
+  "approvals",
+  "inquiries",
+  "applicants",
+  "jobs",
+  "certificates",
+  "ai",
+  "settings",
+  "audit",
+];
 
-type TabKey =
-  | "overview"
-  | "jobs"
-  | "applicants"
-  | "inquiries"
-  | "certificates"
-  | "ai"
-  | "settings"
-  | "audit";
+const TAB_META: Record<AdminTabKey, { title: string; subtitle: string }> = {
+  overview: {
+    title: "Executive Operations Overview",
+    subtitle: "PT. Neo Dinamika Usaha · Nationwide Port Assurance",
+  },
+  approvals: {
+    title: "Approval Center",
+    subtitle: "Unified triage queue for inquiries, candidates, drafts, and AI gaps",
+  },
+  inquiries: {
+    title: "Survey Inquiries",
+    subtitle: "Client inspection requests & 24/7 WhatsApp dispatch",
+  },
+  applicants: {
+    title: "Job Applicants",
+    subtitle: "Candidate pipeline, private HR notes, and CV PDF downloads",
+  },
+  jobs: {
+    title: "Job Postings",
+    subtitle: "Manage active recruitment vacancies published to /careers",
+  },
+  certificates: {
+    title: "Certificates Registry",
+    subtitle: "Official trade survey certificates & live public verification",
+  },
+  ai: {
+    title: "NDU AI Training & Logs",
+    subtitle: "Knowledge base documents & visitor conversation telemetry",
+  },
+  settings: {
+    title: "Site Settings",
+    subtitle: "Brand identity, 24/7 contacts, and portal controls",
+  },
+  audit: {
+    title: "Security Audit Trail",
+    subtitle: "Authenticated administrative actions & access posture",
+  },
+};
 
 export function AdminDashboardClient({
   user,
@@ -77,15 +129,32 @@ export function AdminDashboardClient({
   initialAuditLogs,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+
+  const [activeTab, setActiveTabState] = useState<AdminTabKey>("overview");
+  const [range, setRange] = useState<AnalyticsRange>("30d");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    "Command Center": true,
+    Operations: true,
+    "Trust & AI": true,
+    Governance: true,
+  });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [inquirySearchSeed, setInquirySearchSeed] = useState("");
+  const [showJobDrawer, setShowJobDrawer] = useState(false);
+  const [showKbDrawer, setShowKbDrawer] = useState(false);
+
   const [jobs, setJobs] = useState<JobPostingDTO[]>(initialJobs);
   const [applications, setApplications] = useState<JobApplicationDTO[]>(initialApplications);
   const [inquiries, setInquiries] = useState<SurveyInquiryDTO[]>(initialInquiries);
   const [certificates, setCertificates] = useState<SurveyCertificateDTO[]>(initialCertificates);
   const [aiKnowledge, setAiKnowledge] = useState<AiKnowledgeEntryDTO[]>(initialAiKnowledge);
   const [aiChatLogs, setAiChatLogs] = useState<AiChatLogDTO[]>(initialAiChatLogs);
-  const [aiLogFilter, setAiLogFilter] = useState<"unanswered" | "all">("unanswered");
-  const [showKbForm, setShowKbForm] = useState(false);
+  const [settings, setSettings] = useState<SiteSettingDTO>(initialSettings);
+  const [savedSettings, setSavedSettings] = useState<SiteSettingDTO>(initialSettings);
+  const [auditLogs, setAuditLogs] = useState<AuditLogDTO[]>(initialAuditLogs);
+
   const [promotingLogId, setPromotingLogId] = useState<string | null>(null);
   const [kbForm, setKbForm] = useState({
     title: "",
@@ -95,50 +164,74 @@ export function AdminDashboardClient({
     answerEn: "",
     isActive: true,
   });
-  const [settings, setSettings] = useState<SiteSettingDTO>(initialSettings);
-  const [auditLogs, setAuditLogs] = useState<AuditLogDTO[]>(initialAuditLogs);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const [showCertForm, setShowCertForm] = useState(false);
-  const [certForm, setCertForm] = useState({
-    certificateNo: "",
-    serviceType: "Marine Draft Survey",
-    vesselOrBatch: "",
-    commodity: "",
-    portLocation: "",
-    issuedDate: new Date().toISOString().slice(0, 10),
-    status: "VALID" as CertificateStatus,
-  });
-
-  const [showJobForm, setShowJobForm] = useState(false);
-  const [jobForm, setJobForm] = useState({
-    title: "",
-    department: "Marine Operations",
-    location: "Jakarta & Nationwide Ports",
-    employmentType: "FULL_TIME" as EmploymentType,
-    experienceLevel: "2–4 Years",
-    salaryRange: "Competitive + Field Allowance",
-    summary: "",
-    responsibilitiesText: "",
-    requirementsText: "",
-    benefitsText: "BPJS Kesehatan & Ketenagakerjaan\nField Safety PPE & Offshore Allowance",
-    status: "PUBLISHED" as JobStatus,
-  });
   const [busy, setBusy] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  function notify(type: "success" | "error", message: string) {
+  const notify = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message });
-    setTimeout(() => setToast(null), 5000);
-  }
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 5000);
+  }, []);
 
-  async function refreshAuditLogs() {
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Sync active tab with URL query (?tab=...) so refreshes keep user context
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramTab = params.get("tab") as AdminTabKey | null;
+    if (paramTab && VALID_TABS.includes(paramTab)) {
+      if (paramTab === "audit" && user.role !== "SUPER_ADMIN") return;
+      setActiveTabState(paramTab);
+    }
+  }, [user.role]);
+
+  const setActiveTab = useCallback((next: AdminTabKey) => {
+    setActiveTabState(next);
+    setMobileMenuOpen(false);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, []);
+
+  // Global Ctrl+K / Cmd+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+      if (e.key === "Escape" && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const refreshAuditLogs = useCallback(async () => {
     if (user.role !== "SUPER_ADMIN") return;
     const res = await fetch("/api/audit-logs");
     if (res.ok) {
       const data = (await res.json()) as { logs: AuditLogDTO[] };
       setAuditLogs(data.logs);
     }
-  }
+  }, [user.role]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -146,19 +239,31 @@ export function AdminDashboardClient({
     router.refresh();
   }
 
-  async function handleCreateJob(e: React.FormEvent) {
-    e.preventDefault();
+  /* ================= API MUTATION HANDLERS ================= */
+  async function handleCreateJob(payload: {
+    title: string;
+    department: string;
+    location: string;
+    employmentType: EmploymentType;
+    experienceLevel: string;
+    salaryRange: string;
+    summary: string;
+    responsibilitiesText: string;
+    requirementsText: string;
+    benefitsText: string;
+    status: JobStatus;
+  }): Promise<boolean> {
     setBusy(true);
     try {
-      const responsibilities = jobForm.responsibilitiesText
+      const responsibilities = payload.responsibilitiesText
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean);
-      const requirements = jobForm.requirementsText
+      const requirements = payload.requirementsText
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean);
-      const benefits = jobForm.benefitsText
+      const benefits = payload.benefitsText
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean);
@@ -167,42 +272,28 @@ export function AdminDashboardClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: jobForm.title,
-          department: jobForm.department,
-          location: jobForm.location,
-          employmentType: jobForm.employmentType,
-          experienceLevel: jobForm.experienceLevel,
-          salaryRange: jobForm.salaryRange || null,
-          summary: jobForm.summary,
+          title: payload.title,
+          department: payload.department,
+          location: payload.location,
+          employmentType: payload.employmentType,
+          experienceLevel: payload.experienceLevel,
+          salaryRange: payload.salaryRange || null,
+          summary: payload.summary,
           responsibilities,
           requirements,
           benefits,
-          status: jobForm.status,
+          status: payload.status,
         }),
       });
-
       const data = (await res.json()) as { error?: string; job?: JobPostingDTO };
       if (!res.ok || !data.job) {
-        notify("error", data.error || "Gagal membuat lowongan.");
-      } else {
-        setJobs((prev) => [data.job!, ...prev]);
-        setShowJobForm(false);
-        setJobForm({
-          title: "",
-          department: "Marine Operations",
-          location: "Jakarta & Nationwide Ports",
-          employmentType: "FULL_TIME",
-          experienceLevel: "2–4 Years",
-          salaryRange: "Competitive + Field Allowance",
-          summary: "",
-          responsibilitiesText: "",
-          requirementsText: "",
-          benefitsText: "BPJS Kesehatan & Ketenagakerjaan\nField Safety PPE & Offshore Allowance",
-          status: "PUBLISHED",
-        });
-        notify("success", `Lowongan "${data.job.title}" berhasil dibuat.`);
-        void refreshAuditLogs();
+        notify("error", data.error || "Unable to create job vacancy.");
+        return false;
       }
+      setJobs((prev) => [data.job!, ...prev]);
+      notify("success", `Vacancy “${data.job.title}” created.`);
+      void refreshAuditLogs();
+      return true;
     } finally {
       setBusy(false);
     }
@@ -216,39 +307,50 @@ export function AdminDashboardClient({
     });
     const data = (await res.json()) as { error?: string; job?: JobPostingDTO };
     if (!res.ok || !data.job) {
-      notify("error", data.error || "Gagal memperbarui status lowongan.");
+      notify("error", data.error || "Unable to update job status.");
       return;
     }
     setJobs((prev) => prev.map((j) => (j.id === jobId ? data.job! : j)));
-    notify("success", `Status lowongan diubah menjadi ${status}.`);
+    notify("success", `Vacancy status updated to ${status}.`);
     void refreshAuditLogs();
   }
 
   async function handleDeleteJob(jobId: string) {
-    if (!window.confirm("Hapus lowongan ini beserta daftar lamaran terkait?")) return;
-    const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
-    if (!res.ok) {
-      notify("error", "Gagal menghapus lowongan.");
-      return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (!res.ok) {
+        notify("error", "Unable to delete job posting.");
+        return;
+      }
+      setJobs((prev) => prev.filter((j) => j.id !== jobId));
+      notify("success", "Job posting deleted.");
+      void refreshAuditLogs();
+    } finally {
+      setBusy(false);
     }
-    setJobs((prev) => prev.filter((j) => j.id !== jobId));
-    notify("success", "Lowongan berhasil dihapus.");
-    void refreshAuditLogs();
   }
 
-  async function handleApplicationStatus(appId: string, status: ApplicationStatus) {
+  async function handleApplicantUpdate(
+    appId: string,
+    status: ApplicationStatus,
+    internalNotes?: string
+  ) {
     const res = await fetch(`/api/applications/${appId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        ...(internalNotes !== undefined ? { internalNotes } : {}),
+      }),
     });
     const data = (await res.json()) as { error?: string; application?: JobApplicationDTO };
     if (!res.ok || !data.application) {
-      notify("error", data.error || "Gagal memperbarui status pelamar.");
+      notify("error", data.error || "Unable to update candidate record.");
       return;
     }
     setApplications((prev) => prev.map((a) => (a.id === appId ? data.application! : a)));
-    notify("success", `Status pelamar diperbarui ke ${status}.`);
+    notify("success", `Candidate updated (${status}).`);
     void refreshAuditLogs();
   }
 
@@ -260,41 +362,39 @@ export function AdminDashboardClient({
     });
     const data = (await res.json()) as { error?: string; inquiry?: SurveyInquiryDTO };
     if (!res.ok || !data.inquiry) {
-      notify("error", data.error || "Gagal memperbarui status inquiry.");
+      notify("error", data.error || "Unable to update inquiry status.");
       return;
     }
     setInquiries((prev) => prev.map((i) => (i.id === inqId ? data.inquiry! : i)));
-    notify("success", `Status survey inquiry diubah menjadi ${status}.`);
+    notify("success", `Survey inquiry marked ${status}.`);
     void refreshAuditLogs();
   }
 
-  async function handleCreateCertificate(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateCertificate(payload: {
+    certificateNo: string;
+    serviceType: string;
+    vesselOrBatch: string;
+    commodity: string;
+    portLocation: string;
+    issuedDate: string;
+    status: CertificateStatus;
+  }): Promise<boolean> {
     setBusy(true);
     try {
       const res = await fetch("/api/certificates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(certForm),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json()) as { error?: string; certificate?: SurveyCertificateDTO };
       if (!res.ok || !data.certificate) {
-        notify("error", data.error || "Gagal mendaftarkan nomor sertifikat.");
-      } else {
-        setCertificates((prev) => [data.certificate!, ...prev]);
-        setShowCertForm(false);
-        setCertForm({
-          certificateNo: "",
-          serviceType: "Marine Draft Survey",
-          vesselOrBatch: "",
-          commodity: "",
-          portLocation: "",
-          issuedDate: new Date().toISOString().slice(0, 10),
-          status: "VALID",
-        });
-        notify("success", `Sertifikat ${data.certificate.certificateNo} resmi terdaftar untuk verifikasi publik.`);
-        void refreshAuditLogs();
+        notify("error", data.error || "Unable to register certificate.");
+        return false;
       }
+      setCertificates((prev) => [data.certificate!, ...prev]);
+      notify("success", `Certificate ${data.certificate.certificateNo} registered.`);
+      void refreshAuditLogs();
+      return true;
     } finally {
       setBusy(false);
     }
@@ -308,83 +408,66 @@ export function AdminDashboardClient({
     });
     const data = (await res.json()) as { error?: string; certificate?: SurveyCertificateDTO };
     if (!res.ok || !data.certificate) {
-      notify("error", data.error || "Gagal memperbarui status sertifikat.");
+      notify("error", data.error || "Unable to update certificate status.");
       return;
     }
     setCertificates((prev) => prev.map((c) => (c.id === certId ? data.certificate! : c)));
-    notify("success", `Status sertifikat ${data.certificate.certificateNo} diubah menjadi ${status}.`);
+    notify("success", `Certificate ${data.certificate.certificateNo} set to ${status}.`);
     void refreshAuditLogs();
   }
 
   async function handleDeleteCertificate(certId: string) {
-    if (!window.confirm("Hapus nomor sertifikat ini dari registri verifikasi?")) return;
-    const res = await fetch(`/api/certificates/${certId}`, { method: "DELETE" });
-    if (!res.ok) {
-      notify("error", "Gagal menghapus sertifikat.");
-      return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/certificates/${certId}`, { method: "DELETE" });
+      if (!res.ok) {
+        notify("error", "Unable to delete certificate.");
+        return;
+      }
+      setCertificates((prev) => prev.filter((c) => c.id !== certId));
+      notify("success", "Certificate removed from registry.");
+      void refreshAuditLogs();
+    } finally {
+      setBusy(false);
     }
-    setCertificates((prev) => prev.filter((c) => c.id !== certId));
-    notify("success", "Sertifikat berhasil dihapus dari registri.");
-    void refreshAuditLogs();
   }
 
-  // ---------- AI KNOWLEDGE BASE & CHAT MONITORING ACTIONS ----------
   async function refreshAiData() {
-    const [logsRes, kbRes] = await Promise.all([
-      fetch("/api/assistant/logs"),
+    const [kbRes, logRes] = await Promise.all([
       fetch("/api/assistant/knowledge"),
+      fetch("/api/assistant/logs"),
     ]);
-    if (logsRes.ok) {
-      const d = (await logsRes.json()) as { logs: AiChatLogDTO[] };
-      setAiChatLogs(d.logs);
-    }
     if (kbRes.ok) {
       const d = (await kbRes.json()) as { entries: AiKnowledgeEntryDTO[] };
       setAiKnowledge(d.entries);
     }
+    if (logRes.ok) {
+      const d = (await logRes.json()) as { logs: AiChatLogDTO[] };
+      setAiChatLogs(d.logs);
+    }
+    notify("success", "AI telemetry refreshed.");
   }
 
   function promoteChatLogToKnowledge(log: AiChatLogDTO) {
-    const stopWords = new Set([
-      "yang",
-      "dan",
-      "apa",
-      "apakah",
-      "ini",
-      "itu",
-      "tuh",
-      "nih",
-      "untuk",
-      "dari",
-      "bisa",
-      "tidak",
-      "saya",
-      "kami",
-      "the",
-      "and",
-      "for",
-      "what",
-      "how",
-      "with",
-      "about",
-    ]);
-    const extracted = log.question
+    const cleanKeywords = log.question
       .toLowerCase()
-      .replace(/[^a-z0-9\s/-]/g, " ")
+      .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length >= 3 && !stopWords.has(w))
-      .slice(0, 6);
+      .filter((w) => w.length >= 3)
+      .slice(0, 6)
+      .join(", ");
 
     setPromotingLogId(log.id);
     setKbForm({
-      title: log.question.slice(0, 100),
-      category: "FAQ & Company Info",
-      keywordsText: extracted.join(", "),
+      title: log.question.slice(0, 80),
+      category: "Visitor Inquiry",
+      keywordsText: cleanKeywords || log.question.toLowerCase(),
       answerId: "",
       answerEn: "",
       isActive: true,
     });
-    setShowKbForm(true);
+    setActiveTab("ai");
+    setShowKbDrawer(true);
   }
 
   async function handleCreateAiKnowledge(e: React.FormEvent) {
@@ -393,7 +476,7 @@ export function AdminDashboardClient({
     try {
       const keywords = kbForm.keywordsText
         .split(",")
-        .map((k) => k.trim().toLowerCase())
+        .map((k) => k.trim())
         .filter(Boolean);
 
       const res = await fetch("/api/assistant/knowledge", {
@@ -410,25 +493,34 @@ export function AdminDashboardClient({
       });
       const data = (await res.json()) as { error?: string; entry?: AiKnowledgeEntryDTO };
       if (!res.ok || !data.entry) {
-        notify("error", data.error || "Gagal menyimpan materi Knowledge Base.");
-      } else {
-        setAiKnowledge((prev) => [data.entry!, ...prev]);
-        if (promotingLogId) {
-          await handleResolveChatLog(promotingLogId, true);
-          setPromotingLogId(null);
-        }
-        setShowKbForm(false);
-        setKbForm({
-          title: "",
-          category: "Company Info",
-          keywordsText: "",
-          answerId: "",
-          answerEn: "",
-          isActive: true,
-        });
-        notify("success", `Materi "${data.entry.title}" langsung aktif di NDU AI Assistant!`);
-        void refreshAuditLogs();
+        notify("error", data.error || "Unable to save AI knowledge entry.");
+        return;
       }
+
+      setAiKnowledge((prev) => [data.entry!, ...prev]);
+      if (promotingLogId) {
+        await fetch(`/api/assistant/logs/${promotingLogId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resolved: true }),
+        });
+        setAiChatLogs((prev) =>
+          prev.map((l) => (l.id === promotingLogId ? { ...l, resolved: true } : l))
+        );
+        setPromotingLogId(null);
+      }
+
+      setShowKbDrawer(false);
+      setKbForm({
+        title: "",
+        category: "Company Info",
+        keywordsText: "",
+        answerId: "",
+        answerEn: "",
+        isActive: true,
+      });
+      notify("success", `Knowledge “${data.entry.title}” is now live in NDU AI.`);
+      void refreshAuditLogs();
     } finally {
       setBusy(false);
     }
@@ -442,18 +534,25 @@ export function AdminDashboardClient({
     });
     const data = (await res.json()) as { entry?: AiKnowledgeEntryDTO };
     if (res.ok && data.entry) {
-      setAiKnowledge((prev) => prev.map((e) => (e.id === entry.id ? data.entry! : e)));
-      notify("success", `Materi AI ${data.entry.isActive ? "diaktifkan" : "dinonaktifkan"}.`);
+      setAiKnowledge((prev) => prev.map((k) => (k.id === entry.id ? data.entry! : k)));
+      notify(
+        "success",
+        `AI knowledge “${entry.title}” ${data.entry.isActive ? "activated" : "paused"}.`
+      );
     }
   }
 
   async function handleDeleteKnowledge(id: string) {
-    if (!window.confirm("Hapus dokumen materi ini dari Knowledge Base AI?")) return;
-    const res = await fetch(`/api/assistant/knowledge/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setAiKnowledge((prev) => prev.filter((e) => e.id !== id));
-      notify("success", "Materi dihapus dari Knowledge Base AI.");
-      void refreshAuditLogs();
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/assistant/knowledge/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setAiKnowledge((prev) => prev.filter((e) => e.id !== id));
+        notify("success", "Knowledge entry removed.");
+        void refreshAuditLogs();
+      }
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -466,6 +565,7 @@ export function AdminDashboardClient({
     const data = (await res.json()) as { log?: AiChatLogDTO };
     if (res.ok && data.log) {
       setAiChatLogs((prev) => prev.map((l) => (l.id === id ? data.log! : l)));
+      notify("success", "Chat log marked resolved.");
     }
   }
 
@@ -497,10 +597,11 @@ export function AdminDashboardClient({
       });
       const data = (await res.json()) as { error?: string; settings?: SiteSettingDTO };
       if (!res.ok || !data.settings) {
-        notify("error", data.error || "Gagal menyimpan pengaturan website.");
+        notify("error", data.error || "Unable to save website settings.");
       } else {
         setSettings(data.settings);
-        notify("success", "Pengaturan website berhasil disimpan & langsung aktif di Homepage.");
+        setSavedSettings(data.settings);
+        notify("success", "Website settings saved and active on Homepage.");
         void refreshAuditLogs();
       }
     } finally {
@@ -508,1370 +609,773 @@ export function AdminDashboardClient({
     }
   }
 
-  const publishedCount = jobs.filter((j) => j.status === "PUBLISHED").length;
-  const newAppsCount = applications.filter((a) => a.status === "NEW").length;
+  /* ================= DERIVED COUNTERS & NAV GROUPS ================= */
+  const newAppsCount = applications.filter(
+    (a) => a.status === "NEW" || a.status === "REVIEWING"
+  ).length;
   const newInquiriesCount = inquiries.filter((i) => i.status === "NEW").length;
+  const draftJobsCount = jobs.filter((j) => j.status === "DRAFT").length;
   const unansweredAiCount = aiChatLogs.filter((l) => l.wasUnanswered && !l.resolved).length;
+  const totalApprovalsCount =
+    newInquiriesCount + newAppsCount + draftJobsCount + unansweredAiCount;
 
-  const navItems: Array<{ key: TabKey; label: string; icon: React.ElementType; badge?: number }> = [
-    { key: "overview", label: "Overview", icon: LayoutDashboard },
-    { key: "jobs", label: "Job Postings", icon: Briefcase, badge: jobs.length },
-    { key: "applicants", label: "Applicants", icon: Users, badge: newAppsCount || undefined },
-    { key: "inquiries", label: "Survey Inquiries", icon: Inbox, badge: newInquiriesCount || undefined },
-    { key: "certificates", label: "Certificates", icon: BadgeCheck, badge: certificates.length },
+  const navGroups: Array<{
+    group: string;
+    accent: {
+      dot: string;
+      headerText: string;
+      iconRest: string;
+      iconActive: string;
+      activePill: string;
+      badgeBg: string;
+      divider: string;
+    };
+    items: Array<{
+      key: AdminTabKey;
+      label: string;
+      icon: React.ElementType;
+      badge?: number;
+    }>;
+  }> = [
     {
-      key: "ai",
-      label: "AI Training & Logs",
-      icon: BotMessageSquare,
-      badge: unansweredAiCount || undefined,
+      group: "Command Center",
+      accent: {
+        dot: "bg-sky-400",
+        headerText: "text-sky-300/90",
+        iconRest: "text-sky-300",
+        iconActive: "text-[#0D62B2]",
+        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-sky-200/70",
+        badgeBg: "bg-sky-400/20 text-sky-200 ring-1 ring-sky-400/30",
+        divider: "bg-sky-400/50",
+      },
+      items: [
+        { key: "overview", label: "Analytics Overview", icon: BarChart3 },
+        {
+          key: "approvals",
+          label: "Approval Center",
+          icon: ClipboardCheck,
+          badge: totalApprovalsCount || undefined,
+        },
+      ],
     },
-    { key: "settings", label: "Site Settings", icon: Settings },
-    ...(user.role === "SUPER_ADMIN"
-      ? [{ key: "audit" as TabKey, label: "Security Audit", icon: ShieldAlert }]
-      : []),
+    {
+      group: "Operations",
+      accent: {
+        dot: "bg-emerald-400",
+        headerText: "text-emerald-300/90",
+        iconRest: "text-emerald-300",
+        iconActive: "text-emerald-700",
+        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-emerald-200/70",
+        badgeBg: "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400/30",
+        divider: "bg-emerald-400/50",
+      },
+      items: [
+        {
+          key: "inquiries",
+          label: "Survey Inquiries",
+          icon: Inbox,
+          badge: newInquiriesCount || undefined,
+        },
+        {
+          key: "applicants",
+          label: "Job Applicants",
+          icon: Users,
+          badge: newAppsCount || undefined,
+        },
+        { key: "jobs", label: "Job Postings", icon: Briefcase, badge: jobs.length },
+      ],
+    },
+    {
+      group: "Trust & AI",
+      accent: {
+        dot: "bg-amber-400",
+        headerText: "text-amber-300/90",
+        iconRest: "text-amber-300",
+        iconActive: "text-amber-700",
+        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-amber-200/70",
+        badgeBg: "bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/30",
+        divider: "bg-amber-400/50",
+      },
+      items: [
+        {
+          key: "certificates",
+          label: "Certificates",
+          icon: BadgeCheck,
+          badge: certificates.length,
+        },
+        {
+          key: "ai",
+          label: "AI Training & Logs",
+          icon: BotMessageSquare,
+          badge: unansweredAiCount || undefined,
+        },
+      ],
+    },
+    {
+      group: "Governance",
+      accent: {
+        dot: "bg-rose-400",
+        headerText: "text-rose-300/90",
+        iconRest: "text-rose-300",
+        iconActive: "text-rose-700",
+        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-rose-200/70",
+        badgeBg: "bg-rose-400/20 text-rose-200 ring-1 ring-rose-400/30",
+        divider: "bg-rose-400/50",
+      },
+      items: [
+        { key: "settings", label: "Site Settings", icon: Settings },
+        ...(user.role === "SUPER_ADMIN"
+          ? [{ key: "audit" as AdminTabKey, label: "Security Audit", icon: ShieldAlert }]
+          : []),
+      ],
+    },
   ];
 
-  const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0B1F3A] outline-none transition focus:border-[#0D62B2] focus:bg-white";
+  const userInitials = useMemo(() => {
+    const parts = (user.name || user.email || "AD").trim().split(/\s+/);
+    return parts
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("");
+  }, [user.name, user.email]);
 
-  return (
-    <div className="flex min-h-screen bg-[#F4F7FB] text-[#0B1F3A]">
-      {/* Authoritative Deep Royal Navy Sidebar */}
-      <aside className="hidden w-68 shrink-0 flex-col bg-[#0B2C5F] text-white lg:flex">
-        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-          <img
-            src="/images/brand/logo-mark-dark.webp"
-            alt="NEO"
-            className="h-7 w-auto shrink-0 object-contain"
-          />
-          <div className="leading-tight">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-white">
-              Command
-            </p>
-            <p className="text-[10px] font-semibold tracking-wider text-[#7DD3FC]">{user.role}</p>
+  function toggleGroup(groupName: string) {
+    setOpenGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
+  }
+
+  // Global Command Palette Search Index
+  const commandItems = useMemo<CommandPaletteItem[]>(() => {
+    const navCmds: CommandPaletteItem[] = navGroups.flatMap((g) =>
+      g.items.map((item) => ({
+        id: `nav-${item.key}`,
+        group: `Go to · ${g.group}`,
+        title: item.label,
+        subtitle: TAB_META[item.key].subtitle,
+        tab: item.key,
+        onSelect: () => setActiveTab(item.key),
+      }))
+    );
+
+    const certCmds: CommandPaletteItem[] = certificates.slice(0, 8).map((c) => ({
+      id: `cmd-cert-${c.id}`,
+      group: "Certificate",
+      title: `${c.certificateNo} — ${c.vesselOrBatch}`,
+      subtitle: `${c.serviceType} · ${c.portLocation} · ${c.status}`,
+      tab: "certificates",
+      onSelect: () => setActiveTab("certificates"),
+    }));
+
+    const inqCmds: CommandPaletteItem[] = inquiries.slice(0, 8).map((i) => ({
+      id: `cmd-inq-${i.id}`,
+      group: "Survey Inquiry",
+      title: `${i.companyName} — ${i.serviceType}`,
+      subtitle: `${i.portLocation} · ${i.status}`,
+      tab: "inquiries",
+      onSelect: () => {
+        setInquirySearchSeed(i.companyName);
+        setActiveTab("inquiries");
+      },
+    }));
+
+    const appCmds: CommandPaletteItem[] = applications.slice(0, 8).map((a) => ({
+      id: `cmd-app-${a.id}`,
+      group: "Applicant",
+      title: `${a.fullName} — ${a.jobTitle ?? "Candidate"}`,
+      subtitle: `${a.currentLocation} · ${a.status}`,
+      tab: "applicants",
+      onSelect: () => setActiveTab("applicants"),
+    }));
+
+    return [...navCmds, ...inqCmds, ...certCmds, ...appCmds];
+  }, [certificates, inquiries, applications, setActiveTab, navGroups]);
+
+  function handleQuickExportOverview() {
+    exportRowsToCsv(
+      `ndu-operations-summary-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Type", "Status", "Title / Company", "Location / Port", "Created"],
+      [
+        ...inquiries.map((i) => [
+          "Survey Inquiry",
+          i.status,
+          `${i.companyName} (${i.serviceType})`,
+          i.portLocation,
+          i.createdAt,
+        ]),
+        ...applications.map((a) => [
+          "Job Applicant",
+          a.status,
+          `${a.fullName} (${a.jobTitle ?? ""})`,
+          a.currentLocation,
+          a.createdAt,
+        ]),
+        ...certificates.map((c) => [
+          "Certificate",
+          c.status,
+          `${c.certificateNo} (${c.vesselOrBatch})`,
+          c.portLocation,
+          c.issuedDate,
+        ]),
+      ]
+    );
+    notify("success", "Operations summary exported as CSV.");
+  }
+
+  const sidebarContent = (isMobileDrawer: boolean) => {
+    const isCompact = sidebarCollapsed && !isMobileDrawer;
+
+    return (
+      <div className="flex h-full flex-col bg-gradient-to-b from-[#071E42] via-[#0A2756] to-[#061838] text-white">
+        {/* Symmetrical Brand Header (Stacked Dead-Center When Collapsed, Split Row When Expanded) */}
+        <div
+          className={`border-b border-white/10 ${
+            isCompact
+              ? "flex flex-col items-center gap-3 px-2 py-4"
+              : "flex items-center justify-between gap-2 px-4 py-4"
+          }`}
+        >
+          <div className={`flex min-w-0 items-center ${isCompact ? "justify-center" : "gap-2.5"}`}>
+            <img
+              src="/images/brand/logo-mark-dark.webp"
+              alt="PT. Neo Dinamika Usaha"
+              width={42}
+              height={28}
+              className={`${isCompact ? "h-6" : "h-5.5"} w-auto shrink-0 object-contain`}
+            />
+            {!isCompact && (
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-[11.5px] font-extrabold tracking-wide text-white">
+                  Command Portal
+                </p>
+                <span className="mt-0.5 inline-block rounded bg-white/10 px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-sky-300">
+                  {user.role.replace(/_/g, " ")}
+                </span>
+              </div>
+            )}
           </div>
+
+          {isMobileDrawer ? (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close navigation menu"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-blue-100 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+            >
+              <X aria-hidden="true" className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className={`hidden items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-blue-200 transition-colors hover:border-white/20 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:inline-flex ${
+                isCompact ? "h-9 w-9" : "h-8 w-8 shrink-0"
+              }`}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose aria-hidden="true" className="h-4 w-4" />
+              )}
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
-          {navItems.map((item) => {
-            const active = activeTab === item.key;
+        {/* Grouped Dropdown Navigation with Distinct Group Accent Colors */}
+        <nav
+          aria-label="Admin workspace navigation"
+          className={`admin-dark-scroll flex-1 overflow-y-auto py-4 ${
+            isCompact ? "space-y-2.5 px-2" : "space-y-3.5 px-3"
+          }`}
+        >
+          {navGroups.map((grp, grpIdx) => {
+            const isOpen = isCompact ? true : openGroups[grp.group] !== false;
+            const groupPendingCount = grp.items.reduce((sum, it) => sum + (it.badge ?? 0), 0);
+
             return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setActiveTab(item.key)}
-                className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                  active
-                    ? "bg-white text-[#0B2C5F] shadow-sm"
-                    : "text-blue-100/85 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <item.icon className={`h-4 w-4 ${active ? "text-[#0D62B2]" : "text-[#7DD3FC]"}`} />
-                  {item.label}
-                </span>
-                {item.badge !== undefined && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                      active ? "bg-[#EBF3FA] text-[#0D62B2]" : "bg-white/15 text-white"
-                    }`}
+              <div key={grp.group}>
+                {isCompact ? (
+                  grpIdx > 0 && (
+                    <div
+                      aria-hidden="true"
+                      className={`mx-auto mb-2.5 h-[2px] w-5 rounded-full ${grp.accent.divider}`}
+                    />
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(grp.group)}
+                    aria-expanded={isOpen}
+                    className="group mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
                   >
-                    {item.badge}
-                  </span>
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${grp.accent.dot}`}
+                      />
+                      <span
+                        className={`text-[10.5px] font-extrabold uppercase tracking-[0.15em] ${grp.accent.headerText}`}
+                      >
+                        {grp.group}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {!isOpen && groupPendingCount > 0 && (
+                        <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.2 text-[10px] font-bold text-white/80">
+                          {groupPendingCount}
+                        </span>
+                      )}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`h-3.5 w-3.5 text-blue-200/65 transition-transform duration-200 ${
+                          isOpen ? "rotate-0" : "-rotate-90"
+                        }`}
+                      />
+                    </span>
+                  </button>
                 )}
-              </button>
+
+                {isOpen && (
+                  <div className={isCompact ? "space-y-1.5" : "space-y-1 pl-1"}>
+                    {grp.items.map((item) => {
+                      const active = activeTab === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setActiveTab(item.key)}
+                          title={isCompact ? item.label : undefined}
+                          aria-label={isCompact ? item.label : undefined}
+                          aria-current={active ? "page" : undefined}
+                          className={
+                            isCompact
+                              ? `relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                                  active
+                                    ? grp.accent.activePill
+                                    : "text-blue-100/80 hover:bg-white/10 hover:text-white"
+                                }`
+                              : `flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                                  active
+                                    ? grp.accent.activePill
+                                    : "text-blue-100/85 hover:bg-white/[0.08] hover:text-white"
+                                }`
+                          }
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <item.icon
+                              aria-hidden="true"
+                              className={`h-4 w-4 shrink-0 ${
+                                active ? grp.accent.iconActive : grp.accent.iconRest
+                              }`}
+                            />
+                            {!isCompact && <span className="truncate">{item.label}</span>}
+                          </span>
+
+                          {isCompact && item.badge !== undefined && item.badge > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-[#071E42] ${grp.accent.dot}`}
+                            />
+                          )}
+
+                          {!isCompact && item.badge !== undefined && (
+                            <span
+                              className={`tabular-nums shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                                active ? "bg-[#EBF3FA] text-[#0B2C5F]" : grp.accent.badgeBg
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </nav>
 
-        <div className="space-y-3 border-t border-white/10 p-4 text-xs">
-          <div
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2 font-semibold ${
-              storageMode === "postgresql"
-                ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
-                : "border-amber-300/30 bg-amber-400/15 text-amber-100"
-            }`}
-          >
-            <Database className="h-4 w-4 shrink-0" />
-            <span>{storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview Store"}</span>
+        {/* Redesigned Harmonious Executive Sidebar Footer */}
+        <div
+          className={`border-t border-white/10 bg-[#05142E]/45 ${
+            isCompact ? "flex flex-col items-center gap-2 px-2 py-3.5" : "space-y-2.5 p-3.5"
+          }`}
+        >
+          {/* Compact Admin Profile + Live DB Dot */}
+          {isCompact ? (
+            <div
+              title={`${user.name} (${storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview"})`}
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] text-xs font-extrabold text-white ring-1 ring-white/12"
+            >
+              {userInitials}
+              <span
+                aria-hidden="true"
+                className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#061838] ${
+                  storageMode === "postgresql" ? "bg-emerald-400" : "bg-amber-400"
+                }`}
+              />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] p-2.5 ring-1 ring-white/10">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D62B2] to-[#22A7E0] text-xs font-extrabold text-white shadow-xs">
+                {userInitials}
+              </div>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-xs font-bold text-white">{user.name}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10.5px] text-blue-200/80">
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      storageMode === "postgresql" ? "bg-emerald-400" : "bg-amber-400"
+                    }`}
+                  />
+                  <span className="truncate">
+                    {storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview Store"}
+                  </span>
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Clean Symmetric Utility Controls */}
+          <div className={isCompact ? "flex flex-col items-center gap-1.5" : "grid grid-cols-2 gap-2"}>
+            <Link
+              href="/"
+              title="Public Website"
+              aria-label={isCompact ? "Open Public Website" : undefined}
+              className={
+                isCompact
+                  ? "flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                  : "flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-2.5 py-2 text-[11.5px] font-semibold text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              }
+            >
+              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+              {!isCompact && <span>Public Site</span>}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              title="Sign Out"
+              aria-label={isCompact ? "Sign Out" : undefined}
+              className={
+                isCompact
+                  ? "flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-rose-500/20 hover:text-rose-200 hover:ring-rose-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                  : "flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-2.5 py-2 text-[11.5px] font-semibold text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-rose-500/20 hover:text-rose-200 hover:ring-rose-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+              }
+            >
+              <LogOut aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rose-300" />
+              {!isCompact && <span>Sign Out</span>}
+            </button>
           </div>
-          <Link
-            href="/"
-            className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 font-semibold text-white hover:bg-white/20"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            View Public Website
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300/30 bg-rose-500/15 px-3 py-2 font-semibold text-rose-100 hover:bg-rose-500/25"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </button>
         </div>
+      </div>
+    );
+  };
+
+  const meta = TAB_META[activeTab];
+
+  return (
+    <div className="flex min-h-screen bg-[#F4F7FB] text-[#0B1F3A]">
+      {/* Skip to Main Content Link */}
+      <a
+        href="#admin-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-[#0B2C5F] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#22A7E0]"
+      >
+        Skip to workspace content
+      </a>
+
+      {/* Desktop Collapsible Navy Sidebar */}
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 lg:block ${
+          sidebarCollapsed ? "w-[78px]" : "w-68"
+        }`}
+      >
+        {sidebarContent(false)}
       </aside>
 
-      {/* Main Light Workspace */}
-      <div className="flex-1 overflow-x-hidden">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur-md sm:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-lg font-extrabold text-[#0B2C5F] sm:text-xl">
-                PT. Neo Dinamika Usaha — Management Console
-              </h1>
-              <p className="text-xs text-slate-500">
-                Signed in as <span className="font-semibold text-[#0D62B2]">{user.email}</span> (
-                {user.role})
-              </p>
-            </div>
-            <div className="flex items-center gap-2 lg:hidden">
-              <Link
-                href="/"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B2C5F]"
-              >
-                Public Site
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
-              >
-                Logout
-              </button>
-            </div>
+      {/* Mobile Drawer Sidebar */}
+      {mobileMenuOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Mobile menu" className="fixed inset-0 z-60 flex lg:hidden">
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-[#041128]/55 backdrop-blur-xs"
+          />
+          <div className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
+            {sidebarContent(true)}
           </div>
+        </div>
+      )}
 
-          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-            {navItems.map((item) => (
+      {/* Main Executive Light Workspace */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Sticky Frosted Glass Command Bar */}
+        <header className="glass-header sticky top-0 z-30 border-b border-slate-200/90 px-4 py-3.5 sm:px-7">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <button
-                key={item.key}
                 type="button"
-                onClick={() => setActiveTab(item.key)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                  activeTab === item.key
-                    ? "ndu-gradient-primary text-white"
-                    : "border border-slate-200 bg-white text-slate-600"
-                }`}
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0B2C5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] lg:hidden"
               >
-                {item.label}
+                <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
-            ))}
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold tracking-tight text-[#0B2C5F] sm:text-xl">
+                  {meta.title}
+                </h1>
+                <p className="truncate text-xs text-slate-600">{meta.subtitle}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Command Palette Search Trigger */}
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-[#0D62B2]/40 hover:bg-white hover:text-[#0B2C5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
+              >
+                <Search aria-hidden="true" className="h-3.5 w-3.5 text-[#0D62B2]" />
+                <span className="hidden sm:inline">Search portal…</span>
+                <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 md:inline">
+                  Ctrl&nbsp;K
+                </kbd>
+              </button>
+
+              {/* Time Range Filter (visible on Analytics Overview) */}
+              {activeTab === "overview" && (
+                <div
+                  role="group"
+                  aria-label="Analytics time range"
+                  className="hidden items-center rounded-xl border border-slate-200/90 bg-[#F4F7FB] p-0.5 text-xs font-bold sm:inline-flex"
+                >
+                  {(
+                    [
+                      { id: "7d", label: "7D" },
+                      { id: "30d", label: "30D" },
+                      { id: "all", label: "All" },
+                    ] as const
+                  ).map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-pressed={range === r.id}
+                      onClick={() => setRange(r.id)}
+                      className={`rounded-lg px-2.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                        range === r.id
+                          ? "bg-white text-[#0B2C5F] shadow-xs"
+                          : "text-slate-600 hover:text-[#0B2C5F]"
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Quick Export CSV */}
+              {activeTab === "overview" && (
+                <button
+                  type="button"
+                  onClick={handleQuickExportOverview}
+                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B2C5F] transition-colors hover:border-[#0D62B2]/40 hover:bg-[#EBF3FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] md:inline-flex"
+                >
+                  <FileDown aria-hidden="true" className="h-3.5 w-3.5 text-[#0D62B2]" />
+                  Export CSV
+                </button>
+              )}
+
+              {/* Primary CTA */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("jobs");
+                  setShowJobDrawer(true);
+                }}
+                className="ndu-gradient-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] focus-visible:ring-offset-2"
+              >
+                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">New Posting</span>
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        {/* Main Workspace Container */}
+        <main id="admin-main" className="mx-auto w-full max-w-7xl flex-1 space-y-5 p-4 sm:p-7">
           {storageMode === "dev-preview" && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-              <strong>Development Preview Mode:</strong> PostgreSQL belum aktif di{" "}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5">DATABASE_URL</code>, sehingga data
-              berjalan di in-memory preview store. Jalankan{" "}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5">docker compose up -d</code> lalu{" "}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5">
-                npx prisma db push &amp;&amp; npm run db:seed
-              </code>{" "}
-              untuk beralih ke PostgreSQL persisten.
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/90 px-4 py-3 text-xs text-amber-900">
+              <span>
+                <strong>Development Preview Mode:</strong> Running on in-memory store. Connect
+                PostgreSQL in <code className="rounded bg-amber-100 px-1.5 py-0.5">.env</code> and
+                run <code className="rounded bg-amber-100 px-1.5 py-0.5">npm run db:push</code> for
+                persistent storage.
+              </span>
+              <span className="font-bold text-amber-800">Signed in as {user.email}</span>
             </div>
           )}
 
-          {toast && (
-            <div
-              className={`rounded-xl border p-3.5 text-sm font-semibold ${
-                toast.type === "success"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                  : "border-rose-200 bg-rose-50 text-rose-800"
-              }`}
-            >
-              {toast.message}
-            </div>
-          )}
-
-          {/* ================= OVERVIEW TAB ================= */}
-          {activeTab === "overview" && (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  { label: "Published Jobs", value: publishedCount, sub: `${jobs.length} total postings` },
-                  { label: "New Applicants", value: newAppsCount, sub: `${applications.length} total candidates` },
-                  { label: "New Inquiries", value: newInquiriesCount, sub: `${inquiries.length} total requests` },
-                  { label: "Audit Events", value: auditLogs.length, sub: "Security telemetry active" },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      {stat.label}
-                    </p>
-                    <p className="ndu-text-gradient mt-2 text-3xl font-extrabold">{stat.value}</p>
-                    <p className="mt-1 text-xs text-slate-500">{stat.sub}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <h2 className="text-base font-extrabold text-[#0B2C5F]">Quick Actions</h2>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTab("jobs");
-                        setShowJobForm(true);
-                      }}
-                      className="ndu-gradient-primary flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white shadow-sm hover:brightness-110"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Post New Vacancy
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("settings")}
-                      className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-sm font-bold text-[#0B2C5F] hover:border-[#0D62B2]/40 hover:bg-[#EBF3FA]"
-                    >
-                      <Settings className="h-4 w-4 text-[#0D62B2]" />
-                      Edit Site Settings
-                    </button>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                  <h2 className="text-base font-extrabold text-[#0B2C5F]">
-                    Active Security Posture
-                  </h2>
-                  <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#0D62B2]" />
-                      scrypt Password Hashing + Timing-Safe Comparison &amp; Brute-Force Lockout
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#0D62B2]" />
-                      HMAC-SHA256 Signed HttpOnly Session Cookies + DB Revocation
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#0D62B2]" />
-                      Strict CSP, HSTS, X-Frame-Options, CSRF Origin Verification &amp; Rate Limiting
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#0D62B2]" />
-                      PDF Magic-Byte Validation &amp; Private Non-Public CV Storage
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ================= JOBS TAB ================= */}
-          {activeTab === "jobs" && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-[#0B2C5F]">Job Postings Management</h2>
-                  <p className="text-xs text-slate-500">
-                    Kelola lowongan pekerjaan yang tampil secara real-time di halaman publik /careers.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowJobForm((p) => !p)}
-                  className="ndu-gradient-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm"
-                >
-                  <Plus className="h-4 w-4" />
-                  {showJobForm ? "Close Form" : "Create Job Posting"}
-                </button>
-              </div>
-
-              {showJobForm && (
-                <form
-                  onSubmit={handleCreateJob}
-                  className="space-y-4 rounded-2xl border border-[#0D62B2]/30 bg-white p-6 shadow-sm"
-                >
-                  <h3 className="text-base font-extrabold text-[#0B2C5F]">New Job Vacancy</h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">Job Title *</label>
-                      <input
-                        required
-                        value={jobForm.title}
-                        onChange={(e) => setJobForm((p) => ({ ...p, title: e.target.value }))}
-                        placeholder="e.g., Junior Marine Cargo Surveyor"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">Department *</label>
-                      <input
-                        required
-                        value={jobForm.department}
-                        onChange={(e) => setJobForm((p) => ({ ...p, department: e.target.value }))}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">Location *</label>
-                      <input
-                        required
-                        value={jobForm.location}
-                        onChange={(e) => setJobForm((p) => ({ ...p, location: e.target.value }))}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-slate-700">Type</label>
-                        <select
-                          value={jobForm.employmentType}
-                          onChange={(e) =>
-                            setJobForm((p) => ({
-                              ...p,
-                              employmentType: e.target.value as EmploymentType,
-                            }))
-                          }
-                          className={inputClass}
-                        >
-                          <option value="FULL_TIME">Full Time</option>
-                          <option value="CONTRACT">Contract</option>
-                          <option value="PROJECT_BASED">Project Based</option>
-                          <option value="INTERNSHIP">Internship</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-slate-700">Status</label>
-                        <select
-                          value={jobForm.status}
-                          onChange={(e) =>
-                            setJobForm((p) => ({ ...p, status: e.target.value as JobStatus }))
-                          }
-                          className={inputClass}
-                        >
-                          <option value="PUBLISHED">PUBLISHED</option>
-                          <option value="DRAFT">DRAFT</option>
-                          <option value="CLOSED">CLOSED</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Experience Level *
-                      </label>
-                      <input
-                        required
-                        value={jobForm.experienceLevel}
-                        onChange={(e) =>
-                          setJobForm((p) => ({ ...p, experienceLevel: e.target.value }))
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Salary / Compensation
-                      </label>
-                      <input
-                        value={jobForm.salaryRange}
-                        onChange={(e) => setJobForm((p) => ({ ...p, salaryRange: e.target.value }))}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-slate-700">Role Summary *</label>
-                    <textarea
-                      required
-                      rows={2}
-                      value={jobForm.summary}
-                      onChange={(e) => setJobForm((p) => ({ ...p, summary: e.target.value }))}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Responsibilities (1 per baris) *
-                      </label>
-                      <textarea
-                        required
-                        rows={4}
-                        value={jobForm.responsibilitiesText}
-                        onChange={(e) =>
-                          setJobForm((p) => ({ ...p, responsibilitiesText: e.target.value }))
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Requirements (1 per baris) *
-                      </label>
-                      <textarea
-                        required
-                        rows={4}
-                        value={jobForm.requirementsText}
-                        onChange={(e) =>
-                          setJobForm((p) => ({ ...p, requirementsText: e.target.value }))
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="ndu-gradient-primary rounded-full px-6 py-2.5 text-sm font-bold text-white disabled:opacity-60"
-                  >
-                    {busy ? "Saving..." : "Save Job Posting"}
-                  </button>
-                </form>
-              )}
-
-              <div className="space-y-3">
-                {jobs.map((job) => (
-                  <div
-                    key={job.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-bold ${
-                            job.status === "PUBLISHED"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : job.status === "DRAFT"
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {job.status}
-                        </span>
-                        <span className="font-semibold text-[#0D62B2]">{job.department}</span>
-                        <span className="text-slate-400">· {job.applicationsCount ?? 0} applicants</span>
-                      </div>
-                      <h3 className="mt-1.5 text-base font-extrabold text-[#0B2C5F]">{job.title}</h3>
-                      <p className="text-xs text-slate-500">
-                        {job.location} · {job.employmentType.replace("_", " ")} · {job.experienceLevel}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={job.status}
-                        onChange={(e) =>
-                          handleJobStatusChange(job.id, e.target.value as JobStatus)
-                        }
-                        className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#0B2C5F]"
-                      >
-                        <option value="PUBLISHED">PUBLISHED</option>
-                        <option value="DRAFT">DRAFT</option>
-                        <option value="CLOSED">CLOSED</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteJob(job.id)}
-                        className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
-                        title="Delete job"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ================= APPLICANTS TAB ================= */}
-          {activeTab === "applicants" && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-[#0B2C5F]">Job Applicants Pipeline</h2>
-                <p className="text-xs text-slate-500">
-                  Tinjau kandidat masuk, ubah tahap seleksi, dan unduh dokumen CV secara terautentikasi.
-                </p>
-              </div>
-
-              {applications.length === 0 ? (
-                <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                  Belum ada pelamar masuk.
-                </div>
-              ) : (
-                applications.map((app) => (
-                  <div
-                    key={app.id}
-                    className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-bold text-[#0D62B2]">{app.jobTitle}</p>
-                        <h3 className="text-base font-extrabold text-[#0B2C5F]">{app.fullName}</h3>
-                        <p className="text-xs text-slate-500">
-                          {app.email} · {app.phone} · {app.currentLocation} · {app.yearsExperience} yrs exp
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {app.cvStorageKey && (
-                          <a
-                            href={`/api/applications/${app.id}/cv`}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#0D62B2]/30 bg-[#EBF3FA] px-3 py-1.5 text-xs font-bold text-[#0B2C5F] hover:bg-[#0D62B2] hover:text-white"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            Download CV PDF
-                          </a>
-                        )}
-                        <select
-                          value={app.status}
-                          onChange={(e) =>
-                            handleApplicationStatus(app.id, e.target.value as ApplicationStatus)
-                          }
-                          className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-[#0B2C5F]"
-                        >
-                          <option value="NEW">NEW</option>
-                          <option value="REVIEWING">REVIEWING</option>
-                          <option value="INTERVIEW">INTERVIEW</option>
-                          <option value="OFFERED">OFFERED</option>
-                          <option value="REJECTED">REJECTED</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <p className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3.5 text-xs leading-relaxed text-slate-600">
-                      {app.coverLetter}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {/* ================= SURVEY INQUIRIES TAB ================= */}
-          {activeTab === "inquiries" && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-extrabold text-[#0B2C5F]">Incoming Survey Inquiries</h2>
-                <p className="text-xs text-slate-500">
-                  Permintaan survei maritim &amp; inspeksi yang dikirim dari Homepage.
-                </p>
-              </div>
-
-              {inquiries.map((inq) => (
-                <div
-                  key={inq.id}
-                  className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <span className="rounded-full bg-[#EBF3FA] px-3 py-0.5 text-xs font-bold text-[#0D62B2]">
-                        {inq.serviceType}
-                      </span>
-                      <h3 className="mt-2 text-base font-extrabold text-[#0B2C5F]">
-                        {inq.companyName} — {inq.contactName}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Port: {inq.portLocation}
-                        {inq.vesselName ? ` · Vessel: ${inq.vesselName}` : ""}
-                        {inq.estimatedDate ? ` · ETA: ${inq.estimatedDate}` : ""}
-                      </p>
-                      <p className="mt-0.5 text-xs font-semibold text-[#0D62B2]">
-                        {inq.email} · {inq.phone}
-                      </p>
-                    </div>
-
-                    <select
-                      value={inq.status}
-                      onChange={(e) =>
-                        handleInquiryStatus(inq.id, e.target.value as InquiryStatus)
-                      }
-                      className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-[#0B2C5F]"
-                    >
-                      <option value="NEW">NEW</option>
-                      <option value="CONTACTED">CONTACTED</option>
-                      <option value="QUOTED">QUOTED</option>
-                      <option value="COMPLETED">COMPLETED</option>
-                      <option value="ARCHIVED">ARCHIVED</option>
-                    </select>
-                  </div>
-
-                  <p className="rounded-xl border border-slate-100 bg-[#F8FAFC] p-3.5 text-xs text-slate-600">
-                    {inq.message}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* ================= CERTIFICATES TAB ================= */}
-          {activeTab === "certificates" && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-[#0B2C5F]">
-                    Official Survey Certificates Registry
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Kelola nomor sertifikat survei yang dapat diverifikasi secara publik oleh buyer, bank L/C, dan asuransi di Homepage.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCertForm((p) => !p)}
-                  className="ndu-gradient-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-white shadow-sm"
-                >
-                  <Plus className="h-4 w-4" />
-                  {showCertForm ? "Close Form" : "Register Certificate"}
-                </button>
-              </div>
-
-              {showCertForm && (
-                <form
-                  onSubmit={handleCreateCertificate}
-                  className="space-y-4 rounded-2xl border border-[#0D62B2]/30 bg-white p-6 shadow-sm"
-                >
-                  <h3 className="text-base font-extrabold text-[#0B2C5F]">
-                    Register New Official Survey Certificate
-                  </h3>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Certificate No. *
-                      </label>
-                      <input
-                        required
-                        value={certForm.certificateNo}
-                        onChange={(e) =>
-                          setCertForm((p) => ({
-                            ...p,
-                            certificateNo: e.target.value.toUpperCase(),
-                          }))
-                        }
-                        placeholder="NDU-2026-DS-0901"
-                        className={`${inputClass} font-mono uppercase`}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Survey Type *
-                      </label>
-                      <input
-                        required
-                        value={certForm.serviceType}
-                        onChange={(e) =>
-                          setCertForm((p) => ({ ...p, serviceType: e.target.value }))
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Vessel / Batch *
-                      </label>
-                      <input
-                        required
-                        value={certForm.vesselOrBatch}
-                        onChange={(e) =>
-                          setCertForm((p) => ({ ...p, vesselOrBatch: e.target.value }))
-                        }
-                        placeholder="MV Samudera Jaya"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Commodity *
-                      </label>
-                      <input
-                        required
-                        value={certForm.commodity}
-                        onChange={(e) =>
-                          setCertForm((p) => ({ ...p, commodity: e.target.value }))
-                        }
-                        placeholder="Thermal Coal (50,000 MT)"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Port Location *
-                      </label>
-                      <input
-                        required
-                        value={certForm.portLocation}
-                        onChange={(e) =>
-                          setCertForm((p) => ({ ...p, portLocation: e.target.value }))
-                        }
-                        placeholder="Tanjung Priok, Jakarta"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-slate-700">
-                          Issued Date *
-                        </label>
-                        <input
-                          required
-                          type="date"
-                          value={certForm.issuedDate}
-                          onChange={(e) =>
-                            setCertForm((p) => ({ ...p, issuedDate: e.target.value }))
-                          }
-                          className={inputClass}
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-bold text-slate-700">
-                          Status
-                        </label>
-                        <select
-                          value={certForm.status}
-                          onChange={(e) =>
-                            setCertForm((p) => ({
-                              ...p,
-                              status: e.target.value as CertificateStatus,
-                            }))
-                          }
-                          className={inputClass}
-                        >
-                          <option value="VALID">VALID</option>
-                          <option value="REVOKED">REVOKED</option>
-                          <option value="EXPIRED">EXPIRED</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="ndu-gradient-primary rounded-full px-6 py-2.5 text-sm font-bold text-white disabled:opacity-60"
-                  >
-                    {busy ? "Registering..." : "Save Certificate"}
-                  </button>
-                </form>
-              )}
-
-              <div className="space-y-3">
-                {certificates.map((cert) => (
-                  <div
-                    key={cert.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-bold ${
-                            cert.status === "VALID"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : cert.status === "REVOKED"
-                              ? "bg-rose-50 text-rose-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
-                        >
-                          {cert.status}
-                        </span>
-                        <span className="font-mono font-bold text-[#0D62B2]">
-                          {cert.certificateNo}
-                        </span>
-                        <span className="text-slate-400">· Issued {cert.issuedDate}</span>
-                      </div>
-                      <h3 className="mt-1.5 text-base font-extrabold text-[#0B2C5F]">
-                        {cert.serviceType} — {cert.vesselOrBatch}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        {cert.commodity} · {cert.portLocation}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={cert.status}
-                        onChange={(e) =>
-                          handleCertificateStatus(cert.id, e.target.value as CertificateStatus)
-                        }
-                        className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-bold text-[#0B2C5F]"
-                      >
-                        <option value="VALID">VALID</option>
-                        <option value="REVOKED">REVOKED</option>
-                        <option value="EXPIRED">EXPIRED</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCertificate(cert.id)}
-                        className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
-                        title="Delete certificate"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ================= AI TRAINING & CHAT LOGS TAB ================= */}
-          {activeTab === "ai" && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-extrabold text-[#0B2C5F]">
-                    NDU AI Self-Maintenance &amp; Knowledge Base
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Pantau pertanyaan pengunjung yang belum dikuasai AI, lalu tambahkan dokumen penjelasan baru ke Knowledge Base secara instan.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={refreshAiData}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-[#0B2C5F] hover:bg-[#EBF3FA]"
-                  >
-                    <Activity className="h-3.5 w-3.5 text-[#0D62B2]" />
-                    Refresh
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPromotingLogId(null);
-                      setShowKbForm((p) => !p);
-                    }}
-                    className="ndu-gradient-primary inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold text-white shadow-sm"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {showKbForm ? "Close Form" : "Tambah Materi AI"}
-                  </button>
-                </div>
-              </div>
-
-              {/* AI Health Summary */}
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Total Chat Queries
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-[#0B2C5F]">{aiChatLogs.length}</p>
-                </div>
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm">
-                  <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                    Unanswered (Perlu Materi Baru)
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-amber-800">{unansweredAiCount}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Active Knowledge Docs
-                  </p>
-                  <p className="mt-1 text-2xl font-extrabold text-[#0D62B2]">
-                    {aiKnowledge.filter((k) => k.isActive).length}
-                  </p>
-                </div>
-              </div>
-
-              {/* Add Knowledge Base Document Form */}
-              {showKbForm && (
-                <form
-                  onSubmit={handleCreateAiKnowledge}
-                  className="space-y-4 rounded-2xl border border-[#0D62B2]/35 bg-white p-6 shadow-sm"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-2 text-base font-extrabold text-[#0B2C5F]">
-                      <Sparkles className="h-4 w-4 text-[#0D62B2]" />
-                      {promotingLogId
-                        ? "Ajarkan Topik Baru dari Riwayat Chat ke AI"
-                        : "Tambah Dokumen Knowledge Base Baru"}
-                    </h3>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Judul Topik / Materi *
-                      </label>
-                      <input
-                        required
-                        value={kbForm.title}
-                        onChange={(e) => setKbForm((p) => ({ ...p, title: e.target.value }))}
-                        placeholder="Contoh: Prosedur Fumigasi & Sertifikat ISO"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Kategori *
-                      </label>
-                      <input
-                        required
-                        value={kbForm.category}
-                        onChange={(e) => setKbForm((p) => ({ ...p, category: e.target.value }))}
-                        placeholder="Export-Import / Services / Compliance"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Kata Kunci Pemicu Multi-Bahasa (pisahkan dengan koma) *
-                      </label>
-                      <input
-                        required
-                        value={kbForm.keywordsText}
-                        onChange={(e) =>
-                          setKbForm((p) => ({ ...p, keywordsText: e.target.value }))
-                        }
-                        placeholder="contoh: dokumen, syarat, bill of lading, b/l, packing list, documents, requirements"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Jawaban Resmi (Bahasa Indonesia) *
-                      </label>
-                      <textarea
-                        required
-                        rows={4}
-                        value={kbForm.answerId}
-                        onChange={(e) => setKbForm((p) => ({ ...p, answerId: e.target.value }))}
-                        placeholder="Tulis penjelasan resmi PT. Neo Dinamika Usaha dalam Bahasa Indonesia..."
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold text-slate-700">
-                        Official Answer (English) *
-                      </label>
-                      <textarea
-                        required
-                        rows={4}
-                        value={kbForm.answerEn}
-                        onChange={(e) => setKbForm((p) => ({ ...p, answerEn: e.target.value }))}
-                        placeholder="Write the official PT. Neo Dinamika Usaha answer in English..."
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="ndu-gradient-primary rounded-full px-6 py-2.5 text-sm font-bold text-white disabled:opacity-60"
-                  >
-                    {busy ? "Menyimpan..." : "Simpan & Aktifkan di NDU AI"}
-                  </button>
-                </form>
-              )}
-
-              {/* Section 1: Pantau Riwayat Chat & Unanswered Gaps */}
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-extrabold text-[#0B2C5F]">
-                      Pantau Riwayat Chat Pengunjung
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Periksa pertanyaan yang gagal dijawab AI lalu klik &ldquo;Ajarkan ke AI&rdquo; untuk melengkapi Knowledge Base.
-                    </p>
-                  </div>
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setAiLogFilter("unanswered")}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                        aiLogFilter === "unanswered"
-                          ? "bg-amber-600 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      Gagal Dijawab ({unansweredAiCount})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAiLogFilter("all")}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                        aiLogFilter === "all"
-                          ? "bg-[#0B2C5F] text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      Semua Riwayat ({aiChatLogs.length})
-                    </button>
-                  </div>
-                </div>
-
-                {(() => {
-                  const visibleLogs =
-                    aiLogFilter === "unanswered"
-                      ? aiChatLogs.filter((l) => l.wasUnanswered && !l.resolved)
-                      : aiChatLogs;
-
-                  if (visibleLogs.length === 0) {
-                    return (
-                      <p className="rounded-xl bg-[#F8FAFC] p-6 text-center text-xs text-slate-500">
-                        {aiLogFilter === "unanswered"
-                          ? "Tidak ada pertanyaan gagal dijawab yang menunggu tindak lanjut."
-                          : "Belum ada riwayat chat pengunjung yang tercatat."}
-                      </p>
-                    );
-                  }
-
-                  return (
-                    <div className="space-y-2.5">
-                      {visibleLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4 sm:flex-row sm:items-center"
-                        >
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 font-bold ${
-                                  log.wasUnanswered
-                                    ? log.resolved
-                                      ? "bg-emerald-50 text-emerald-700"
-                                      : "bg-amber-100 text-amber-800"
-                                    : "bg-[#EBF3FA] text-[#0D62B2]"
-                                }`}
-                              >
-                                {log.wasUnanswered
-                                  ? log.resolved
-                                    ? "RESOLVED"
-                                    : "UNANSWERED"
-                                  : log.matchedTopic || "ANSWERED"}
-                              </span>
-                              <span className="font-mono text-slate-400">
-                                {new Date(log.createdAt).toLocaleString("id-ID")}
-                              </span>
-                            </div>
-                            <p className="text-sm font-bold text-[#0B2C5F]">
-                              &ldquo;{log.question}&rdquo;
-                            </p>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-2">
-                            {log.wasUnanswered && !log.resolved && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => promoteChatLogToKnowledge(log)}
-                                  className="ndu-gradient-primary inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white"
-                                >
-                                  <BookOpen className="h-3.5 w-3.5" />
-                                  Ajarkan ke AI
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleResolveChatLog(log.id, true)}
-                                  className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                                >
-                                  Abaikan
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-
-              {/* Section 2: Dynamic Knowledge Base Documents */}
-              <div className="space-y-3">
-                <h3 className="text-base font-extrabold text-[#0B2C5F]">
-                  Dokumen Knowledge Base Aktif ({aiKnowledge.length})
-                </h3>
-                {aiKnowledge.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              entry.isActive
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
-                          >
-                            {entry.isActive ? "ACTIVE" : "PAUSED"}
-                          </span>
-                          <span className="font-semibold text-[#0D62B2]">{entry.category}</span>
-                          <span className="text-slate-400">· {entry.hitCount}x terjawab</span>
-                        </div>
-                        <h4 className="mt-1.5 text-base font-extrabold text-[#0B2C5F]">
-                          {entry.title}
-                        </h4>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {entry.keywords.map((kw) => (
-                            <span
-                              key={kw}
-                              className="rounded-full bg-[#F4F7FB] px-2.5 py-0.5 font-mono text-[11px] text-slate-600"
-                            >
-                              {kw}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleKnowledgeActive(entry)}
-                          className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-3 py-1.5 text-xs font-bold text-[#0B2C5F] hover:bg-[#EBF3FA]"
-                        >
-                          {entry.isActive ? "Pause" : "Activate"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteKnowledge(entry.id)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
-                          title="Delete knowledge entry"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ================= SITE SETTINGS TAB ================= */}
-          {activeTab === "settings" && (
-            <form
-              onSubmit={handleSaveSettings}
-              className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
-            >
-              <div>
-                <h2 className="text-xl font-extrabold text-[#0B2C5F]">Website &amp; Brand Settings</h2>
-                <p className="text-xs text-slate-500">
-                  Perubahan di sini langsung memperbarui konten Homepage &amp; Portal Karir.
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Company Name</label>
-                  <input
-                    value={settings.companyName}
-                    onChange={(e) => setSettings((p) => ({ ...p, companyName: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Corporate Motto / Tagline
-                  </label>
-                  <input
-                    value={settings.tagline}
-                    onChange={(e) => setSettings((p) => ({ ...p, tagline: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Homepage Hero Headline
-                  </label>
-                  <input
-                    value={settings.heroTitle}
-                    onChange={(e) => setSettings((p) => ({ ...p, heroTitle: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Homepage Hero Subtitle
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={settings.heroSubtitle}
-                    onChange={(e) => setSettings((p) => ({ ...p, heroSubtitle: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">Office Phone</label>
-                  <input
-                    value={settings.officePhone}
-                    onChange={(e) => setSettings((p) => ({ ...p, officePhone: e.target.value }))}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    WhatsApp 24/7 Primary
-                  </label>
-                  <input
-                    value={settings.whatsappPrimary}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, whatsappPrimary: e.target.value }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Marketing Email
-                  </label>
-                  <input
-                    type="email"
-                    value={settings.emailMarketing}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, emailMarketing: e.target.value }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Operations Email
-                  </label>
-                  <input
-                    type="email"
-                    value={settings.emailOperations}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, emailOperations: e.target.value }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Head Office Address
-                  </label>
-                  <input
-                    value={settings.officeAddress}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, officeAddress: e.target.value }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Top Announcement Bar Text
-                  </label>
-                  <input
-                    value={settings.announcementText}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, announcementText: e.target.value }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 border-t border-slate-100 pt-5 sm:grid-cols-3">
-                <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-xs font-bold text-[#0B2C5F]">
-                  <input
-                    type="checkbox"
-                    checked={settings.announcementEnabled}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, announcementEnabled: e.target.checked }))
-                    }
-                    className="h-4 w-4 accent-[#0D62B2]"
-                  />
-                  Show Announcement Bar
-                </label>
-
-                <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 text-xs font-bold text-[#0B2C5F]">
-                  <input
-                    type="checkbox"
-                    checked={settings.careersEnabled}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, careersEnabled: e.target.checked }))
-                    }
-                    className="h-4 w-4 accent-[#0D62B2]"
-                  />
-                  Enable Careers Portal
-                </label>
-
-                <label className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-bold text-amber-900">
-                  <input
-                    type="checkbox"
-                    checked={settings.maintenanceMode}
-                    onChange={(e) =>
-                      setSettings((p) => ({ ...p, maintenanceMode: e.target.checked }))
-                    }
-                    className="h-4 w-4 accent-amber-600"
-                  />
-                  Maintenance Mode
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={busy}
-                className="ndu-gradient-primary inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white shadow-md shadow-[#0B2C5F]/20 disabled:opacity-60"
+          {/* Accessible Live Toast Banner */}
+          <div aria-live="polite" aria-atomic="true">
+            {toast && (
+              <div
+                role={toast.type === "error" ? "alert" : "status"}
+                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-bold shadow-xs ${
+                  toast.type === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
+                }`}
               >
-                <Save className="h-4 w-4" />
-                {busy ? "Saving Settings..." : "Save Website Settings"}
-              </button>
-            </form>
-          )}
-
-          {/* ================= SECURITY AUDIT LOGS TAB ================= */}
-          {activeTab === "audit" && user.role === "SUPER_ADMIN" && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-extrabold text-[#0B2C5F]">Security Audit Trail</h2>
-                  <p className="text-xs text-slate-500">
-                    Catatan aktivitas autentikasi, perubahan lowongan, pengunduhan CV, dan pengaturan situs.
-                  </p>
-                </div>
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  {toast.message}
+                </span>
                 <button
                   type="button"
-                  onClick={refreshAuditLogs}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-[#0B2C5F] hover:bg-[#EBF3FA]"
+                  onClick={() => setToast(null)}
+                  aria-label="Dismiss notification"
+                  className="rounded-lg p-1 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
                 >
-                  <Activity className="h-3.5 w-3.5 text-[#0D62B2]" />
-                  Refresh
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>
               </div>
+            )}
+          </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-[#F8FAFC] text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3 font-bold">Timestamp</th>
-                      <th className="px-4 py-3 font-bold">Action</th>
-                      <th className="px-4 py-3 font-bold">Actor</th>
-                      <th className="px-4 py-3 font-bold">Resource</th>
-                      <th className="px-4 py-3 font-bold">IP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {auditLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[#F8FAFC]">
-                        <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
-                          {new Date(log.createdAt).toLocaleString("id-ID")}
-                        </td>
-                        <td className="px-4 py-3 font-mono font-bold text-[#0D62B2]">
-                          {log.action}
-                        </td>
-                        <td className="px-4 py-3">{log.actorEmail ?? "System"}</td>
-                        <td className="px-4 py-3 font-mono text-slate-500">
-                          {log.resourceType}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-slate-500">
-                          {log.ipAddress ?? "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+          {activeTab === "overview" && (
+            <AdminAnalyticsOverview
+              range={range}
+              jobs={jobs}
+              applications={applications}
+              inquiries={inquiries}
+              certificates={certificates}
+              aiKnowledge={aiKnowledge}
+              aiChatLogs={aiChatLogs}
+              auditLogs={auditLogs}
+              isSuperAdmin={user.role === "SUPER_ADMIN"}
+              onNavigateTab={setActiveTab}
+              onFilterInquiries={(query) => {
+                setInquirySearchSeed(query);
+                setActiveTab("inquiries");
+              }}
+              onQuickInquiryStatus={handleInquiryStatus}
+              onQuickApplicantStatus={(id, st) => handleApplicantUpdate(id, st)}
+              onQuickJobStatus={handleJobStatusChange}
+              onPromoteAiLog={promoteChatLogToKnowledge}
+            />
+          )}
+
+          {activeTab === "approvals" && (
+            <AdminApprovalCenter
+              companyName={settings.companyName}
+              inquiries={inquiries}
+              applications={applications}
+              jobs={jobs}
+              aiChatLogs={aiChatLogs}
+              onUpdateInquiryStatus={handleInquiryStatus}
+              onUpdateApplicant={handleApplicantUpdate}
+              onUpdateJobStatus={handleJobStatusChange}
+              onPromoteAiLog={promoteChatLogToKnowledge}
+              onResolveAiLog={handleResolveChatLog}
+              onRequestConfirm={setConfirmState}
+            />
+          )}
+
+          {activeTab === "inquiries" && (
+            <InquiriesTab
+              key={`inq-${inquirySearchSeed}`}
+              companyName={settings.companyName}
+              inquiries={inquiries}
+              initialSearch={inquirySearchSeed}
+              onUpdateStatus={handleInquiryStatus}
+            />
+          )}
+
+          {activeTab === "applicants" && (
+            <ApplicantsTab
+              applications={applications}
+              onUpdateApplicant={handleApplicantUpdate}
+            />
+          )}
+
+          {activeTab === "jobs" && (
+            <JobsTab
+              jobs={jobs}
+              busy={busy}
+              showCreateDrawer={showJobDrawer}
+              setShowCreateDrawer={setShowJobDrawer}
+              onCreateJob={handleCreateJob}
+              onUpdateStatus={handleJobStatusChange}
+              onDeleteJob={handleDeleteJob}
+              onRequestConfirm={setConfirmState}
+            />
+          )}
+
+          {activeTab === "certificates" && (
+            <CertificatesTab
+              certificates={certificates}
+              busy={busy}
+              onCreateCertificate={handleCreateCertificate}
+              onUpdateStatus={handleCertificateStatus}
+              onDeleteCertificate={handleDeleteCertificate}
+              onRequestConfirm={setConfirmState}
+              onCopySuccess={(msg) => notify("success", msg)}
+            />
+          )}
+
+          {activeTab === "ai" && (
+            <AiTrainingTab
+              aiKnowledge={aiKnowledge}
+              aiChatLogs={aiChatLogs}
+              busy={busy}
+              showKbDrawer={showKbDrawer}
+              setShowKbDrawer={setShowKbDrawer}
+              promotingLogId={promotingLogId}
+              kbForm={kbForm}
+              setKbForm={setKbForm}
+              onCreateKnowledge={handleCreateAiKnowledge}
+              onToggleKnowledgeActive={handleToggleKnowledgeActive}
+              onDeleteKnowledge={handleDeleteKnowledge}
+              onPromoteLog={promoteChatLogToKnowledge}
+              onResolveLog={handleResolveChatLog}
+              onRefresh={refreshAiData}
+              onRequestConfirm={setConfirmState}
+            />
+          )}
+
+          {activeTab === "settings" && (
+            <SettingsTab
+              settings={settings}
+              savedSnapshot={savedSettings}
+              setSettings={setSettings}
+              busy={busy}
+              onSave={handleSaveSettings}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === "audit" && user.role === "SUPER_ADMIN" && (
+            <AuditTab auditLogs={auditLogs} onRefresh={refreshAuditLogs} />
           )}
         </main>
       </div>
+
+      {/* Global Keyboard Command Palette (Ctrl+K) */}
+      <AdminCommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        items={commandItems}
+      />
+
+      {/* Global Non-Blocking Confirmation Modal */}
+      <AdminConfirmModal
+        state={confirmState}
+        busy={busy}
+        onClose={() => setConfirmState(null)}
+      />
     </div>
   );
 }
