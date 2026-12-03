@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ndu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ndu_admin
+      POSTGRES_PASSWORD: change_me_strong_db_password
+      POSTGRES_DB: ndu_portal
+    ports:
+      - "5432:5432"
+    volumes:
+      - ndu_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ndu_admin -d ndu_portal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ndu_pgdata:
