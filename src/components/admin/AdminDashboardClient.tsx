@@ -11,17 +11,23 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  Database,
   ExternalLink,
   FileDown,
+  Globe,
   Inbox,
   LogOut,
   Menu,
+  Moon,
+  Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Search,
   Settings,
   ShieldAlert,
+  Sun,
+  User,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -64,6 +70,10 @@ import {
   CertificatesTab,
 } from "@/components/admin/AdminRegistryAiTabs";
 import { AuditTab, SettingsTab } from "@/components/admin/AdminGovernanceTabs";
+import { AdminArticlesTab } from "@/components/admin/AdminArticlesTab";
+import { AdminAccountsTab } from "@/components/admin/AdminAccountsTab";
+import { useBlogArticles } from "@/lib/blog-articles-store";
+import { useAdminAccounts } from "@/lib/admin-accounts-store";
 
 const VALID_TABS: AdminTabKey[] = [
   "overview",
@@ -71,8 +81,10 @@ const VALID_TABS: AdminTabKey[] = [
   "inquiries",
   "applicants",
   "jobs",
+  "articles",
   "certificates",
   "ai",
+  "accounts",
   "settings",
   "audit",
 ];
@@ -98,13 +110,21 @@ const TAB_META: Record<AdminTabKey, { title: string; subtitle: string }> = {
     title: "Job Postings",
     subtitle: "Manage active recruitment vacancies published to /careers",
   },
+  articles: {
+    title: "Articles CMS",
+    subtitle: "Publish, feature (#1), and manage corporate articles synced to Homepage & /articles",
+  },
   certificates: {
     title: "Certificates Registry",
     subtitle: "Official trade survey certificates & live public verification",
   },
   ai: {
-    title: "NDU AI Training & Logs",
+    title: "Neo Assistance AI Training & Logs",
     subtitle: "Knowledge base documents & visitor conversation telemetry",
+  },
+  accounts: {
+    title: "Account Settings & Team Access",
+    subtitle: "Personal corporate profile, No. ID PT, HRD multi-account roles & Super Admin governance",
   },
   settings: {
     title: "Site Settings",
@@ -141,6 +161,9 @@ export function AdminDashboardClient({
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const [inquirySearchSeed, setInquirySearchSeed] = useState("");
   const [showJobDrawer, setShowJobDrawer] = useState(false);
   const [showKbDrawer, setShowKbDrawer] = useState(false);
@@ -154,6 +177,16 @@ export function AdminDashboardClient({
   const [settings, setSettings] = useState<SiteSettingDTO>(initialSettings);
   const [savedSettings, setSavedSettings] = useState<SiteSettingDTO>(initialSettings);
   const [auditLogs, setAuditLogs] = useState<AuditLogDTO[]>(initialAuditLogs);
+  const managedArticles = useBlogArticles();
+  const teamAccounts = useAdminAccounts(user);
+  const activeAccount = useMemo(
+    () =>
+      teamAccounts.find(
+        (a) =>
+          a.id === user.id || a.email.toLowerCase() === user.email.toLowerCase()
+      ) ?? null,
+    [teamAccounts, user.id, user.email]
+  );
 
   const [promotingLogId, setPromotingLogId] = useState<string | null>(null);
   const [kbForm, setKbForm] = useState({
@@ -208,6 +241,50 @@ export function AdminDashboardClient({
       window.history.replaceState(null, "", url.toString());
     }
   }, []);
+
+  // Hydrate persisted Admin Light/Dark preference
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("ndu_admin_theme");
+      if (saved === "dark") setDarkMode(true);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const toggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("ndu_admin_theme", next ? "dark" : "light");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  // Close Account Dropdown on outside click or Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   // Global Ctrl+K / Cmd+K shortcut for Command Palette
   useEffect(() => {
@@ -519,7 +596,7 @@ export function AdminDashboardClient({
         answerEn: "",
         isActive: true,
       });
-      notify("success", `Knowledge “${data.entry.title}” is now live in NDU AI.`);
+      notify("success", `Knowledge “${data.entry.title}” is now live in Neo Assistance AI.`);
       void refreshAuditLogs();
     } finally {
       setBusy(false);
@@ -624,10 +701,14 @@ export function AdminDashboardClient({
     accent: {
       dot: string;
       headerText: string;
+      iconWrapRest: string;
+      iconWrapActive: string;
       iconRest: string;
       iconActive: string;
       activePill: string;
-      badgeBg: string;
+      hoverItem: string;
+      badgeRest: string;
+      badgeActive: string;
       divider: string;
     };
     items: Array<{
@@ -640,13 +721,22 @@ export function AdminDashboardClient({
     {
       group: "Command Center",
       accent: {
-        dot: "bg-sky-400",
-        headerText: "text-sky-300/90",
-        iconRest: "text-sky-300",
-        iconActive: "text-[#0D62B2]",
-        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-sky-200/70",
-        badgeBg: "bg-sky-400/20 text-sky-200 ring-1 ring-sky-400/30",
-        divider: "bg-sky-400/50",
+        dot: "bg-[#0D62B2]",
+        headerText: darkMode ? "text-sky-300" : "text-[#0D62B2]",
+        iconWrapRest: darkMode ? "bg-sky-500/15" : "bg-[#EBF4FD]",
+        iconWrapActive: "bg-white/20",
+        iconRest: darkMode ? "text-sky-300" : "text-[#0D62B2]",
+        iconActive: "text-white",
+        activePill:
+          "bg-gradient-to-r from-[#0B2C5F] via-[#0D62B2] to-[#1A88D8] text-white shadow-[0_12px_24px_-10px_rgba(13,98,178,0.58),inset_0_1px_0_rgba(255,255,255,0.28)]",
+        hoverItem: darkMode
+          ? "text-slate-200 hover:bg-sky-400/10 hover:text-white"
+          : "text-slate-700 hover:bg-white hover:text-[#0B2C5F] hover:shadow-[0_6px_16px_-10px_rgba(11,44,95,0.22)]",
+        badgeRest: darkMode
+          ? "bg-sky-400/20 text-sky-200"
+          : "bg-[#E6F1FC] text-[#0D62B2]",
+        badgeActive: "bg-white/22 text-white",
+        divider: darkMode ? "bg-sky-400/45" : "bg-[#0D62B2]/30",
       },
       items: [
         { key: "overview", label: "Analytics Overview", icon: BarChart3 },
@@ -661,13 +751,22 @@ export function AdminDashboardClient({
     {
       group: "Operations",
       accent: {
-        dot: "bg-emerald-400",
-        headerText: "text-emerald-300/90",
-        iconRest: "text-emerald-300",
-        iconActive: "text-emerald-700",
-        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-emerald-200/70",
-        badgeBg: "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-400/30",
-        divider: "bg-emerald-400/50",
+        dot: "bg-emerald-500",
+        headerText: darkMode ? "text-emerald-300" : "text-emerald-700",
+        iconWrapRest: darkMode ? "bg-emerald-500/15" : "bg-emerald-50",
+        iconWrapActive: "bg-white/20",
+        iconRest: darkMode ? "text-emerald-300" : "text-emerald-600",
+        iconActive: "text-white",
+        activePill:
+          "bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-500 text-white shadow-[0_12px_24px_-10px_rgba(5,150,105,0.55),inset_0_1px_0_rgba(255,255,255,0.26)]",
+        hoverItem: darkMode
+          ? "text-slate-200 hover:bg-emerald-400/10 hover:text-white"
+          : "text-slate-700 hover:bg-white hover:text-emerald-950 hover:shadow-[0_6px_16px_-10px_rgba(5,150,105,0.24)]",
+        badgeRest: darkMode
+          ? "bg-emerald-400/20 text-emerald-200"
+          : "bg-emerald-100/80 text-emerald-800",
+        badgeActive: "bg-white/22 text-white",
+        divider: darkMode ? "bg-emerald-400/45" : "bg-emerald-500/35",
       },
       items: [
         {
@@ -688,13 +787,22 @@ export function AdminDashboardClient({
     {
       group: "Trust & AI",
       accent: {
-        dot: "bg-amber-400",
-        headerText: "text-amber-300/90",
-        iconRest: "text-amber-300",
-        iconActive: "text-amber-700",
-        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-amber-200/70",
-        badgeBg: "bg-amber-400/20 text-amber-200 ring-1 ring-amber-400/30",
-        divider: "bg-amber-400/50",
+        dot: "bg-amber-500",
+        headerText: darkMode ? "text-amber-300" : "text-amber-700",
+        iconWrapRest: darkMode ? "bg-amber-500/15" : "bg-amber-50",
+        iconWrapActive: "bg-white/20",
+        iconRest: darkMode ? "text-amber-300" : "text-amber-600",
+        iconActive: "text-white",
+        activePill:
+          "bg-gradient-to-r from-amber-600 via-amber-500 to-orange-500 text-white shadow-[0_12px_24px_-10px_rgba(217,119,6,0.52),inset_0_1px_0_rgba(255,255,255,0.28)]",
+        hoverItem: darkMode
+          ? "text-slate-200 hover:bg-amber-400/10 hover:text-white"
+          : "text-slate-700 hover:bg-white hover:text-amber-950 hover:shadow-[0_6px_16px_-10px_rgba(217,119,6,0.22)]",
+        badgeRest: darkMode
+          ? "bg-amber-400/20 text-amber-200"
+          : "bg-amber-100/90 text-amber-800",
+        badgeActive: "bg-white/22 text-white",
+        divider: darkMode ? "bg-amber-400/45" : "bg-amber-500/35",
       },
       items: [
         {
@@ -714,15 +822,36 @@ export function AdminDashboardClient({
     {
       group: "Governance",
       accent: {
-        dot: "bg-rose-400",
-        headerText: "text-rose-300/90",
-        iconRest: "text-rose-300",
-        iconActive: "text-rose-700",
-        activePill: "bg-white text-[#0B2C5F] shadow-[0_6px_18px_-6px_rgba(4,17,40,0.45)] ring-1 ring-rose-200/70",
-        badgeBg: "bg-rose-400/20 text-rose-200 ring-1 ring-rose-400/30",
-        divider: "bg-rose-400/50",
+        dot: "bg-rose-500",
+        headerText: darkMode ? "text-rose-300" : "text-rose-700",
+        iconWrapRest: darkMode ? "bg-rose-500/15" : "bg-rose-50",
+        iconWrapActive: "bg-white/20",
+        iconRest: darkMode ? "text-rose-300" : "text-rose-600",
+        iconActive: "text-white",
+        activePill:
+          "bg-gradient-to-r from-rose-700 via-rose-600 to-pink-600 text-white shadow-[0_12px_24px_-10px_rgba(225,29,72,0.5),inset_0_1px_0_rgba(255,255,255,0.25)]",
+        hoverItem: darkMode
+          ? "text-slate-200 hover:bg-rose-400/10 hover:text-white"
+          : "text-slate-700 hover:bg-white hover:text-rose-950 hover:shadow-[0_6px_16px_-10px_rgba(225,29,72,0.2)]",
+        badgeRest: darkMode
+          ? "bg-rose-400/20 text-rose-200"
+          : "bg-rose-100/85 text-rose-800",
+        badgeActive: "bg-white/22 text-white",
+        divider: darkMode ? "bg-rose-400/45" : "bg-rose-500/35",
       },
       items: [
+        {
+          key: "articles",
+          label: "Articles",
+          icon: Newspaper,
+          badge: managedArticles.filter((a) => a.status === "PUBLISHED").length,
+        },
+        {
+          key: "accounts",
+          label: "Accounts & Roles",
+          icon: UserCog,
+          badge: teamAccounts.filter((a) => a.status === "ACTIVE").length,
+        },
         { key: "settings", label: "Site Settings", icon: Settings },
         ...(user.role === "SUPER_ADMIN"
           ? [{ key: "audit" as AdminTabKey, label: "Security Audit", icon: ShieldAlert }]
@@ -824,29 +953,55 @@ export function AdminDashboardClient({
     const isCompact = sidebarCollapsed && !isMobileDrawer;
 
     return (
-      <div className="flex h-full flex-col bg-gradient-to-b from-[#071E42] via-[#0A2756] to-[#061838] text-white">
-        {/* Symmetrical Brand Header (Stacked Dead-Center When Collapsed, Split Row When Expanded) */}
+      <div
+        className={`admin-sidebar-card flex h-full flex-col overflow-hidden ${
+          isMobileDrawer ? "rounded-r-[26px]" : "rounded-[26px]"
+        }`}
+      >
+        {/* Sculpted Brand Header (Stacked Dead-Center When Collapsed, Split Row When Expanded) */}
         <div
-          className={`border-b border-white/10 ${
+          className={`border-b ${
+            darkMode ? "border-white/10" : "border-slate-200/80"
+          } ${
             isCompact
               ? "flex flex-col items-center gap-3 px-2 py-4"
               : "flex items-center justify-between gap-2 px-4 py-4"
           }`}
         >
-          <div className={`flex min-w-0 items-center ${isCompact ? "justify-center" : "gap-2.5"}`}>
-            <img
-              src="/images/brand/logo-mark-dark.webp"
-              alt="PT. Neo Dinamika Usaha"
-              width={42}
-              height={28}
-              className={`${isCompact ? "h-6" : "h-5.5"} w-auto shrink-0 object-contain`}
-            />
+          <div className={`flex min-w-0 items-center ${isCompact ? "justify-center" : "gap-3"}`}>
+            <div
+              className={`flex shrink-0 items-center justify-center rounded-2xl border shadow-xs transition-colors ${
+                darkMode
+                  ? "border-sky-400/20 bg-white/[0.06]"
+                  : "border-slate-200/80 bg-gradient-to-br from-[#F4F9FF] to-[#E8F2FC]"
+              } ${isCompact ? "h-10 w-10 p-1.5" : "h-10 w-11 p-1.5"}`}
+            >
+              <img
+                src={darkMode ? "/images/brand/logo-mark-dark.webp" : "/images/brand/logo-mark.webp"}
+                alt="PT. Neo Dinamika Usaha"
+                width={42}
+                height={28}
+                className="h-5 w-auto object-contain"
+              />
+            </div>
+
             {!isCompact && (
               <div className="min-w-0 leading-tight">
-                <p className="truncate text-[11.5px] font-extrabold tracking-wide text-white">
+                <p
+                  className={`truncate text-[13px] font-extrabold tracking-tight ${
+                    darkMode ? "text-white" : "text-[#0B2C5F]"
+                  }`}
+                >
                   Command Portal
                 </p>
-                <span className="mt-0.5 inline-block rounded bg-white/10 px-1.5 py-0.5 text-[9.5px] font-bold tracking-wider text-sky-300">
+                <span
+                  className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold tracking-wider ${
+                    darkMode
+                      ? "bg-sky-400/15 text-sky-300"
+                      : "bg-[#EBF4FD] text-[#0D62B2]"
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   {user.role.replace(/_/g, " ")}
                 </span>
               </div>
@@ -858,7 +1013,11 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-blue-100 hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              className={`flex h-8 w-8 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                darkMode
+                  ? "border-white/10 bg-white/5 text-slate-200 hover:bg-white/15"
+                  : "border-slate-200 bg-white text-[#0B2C5F] shadow-xs hover:bg-slate-50"
+              }`}
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -867,9 +1026,11 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
               aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className={`hidden items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-blue-200 transition-colors hover:border-white/20 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 lg:inline-flex ${
-                isCompact ? "h-9 w-9" : "h-8 w-8 shrink-0"
-              }`}
+              className={`hidden items-center justify-center rounded-xl border transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] lg:inline-flex ${
+                darkMode
+                  ? "border-white/10 bg-white/[0.06] text-slate-300 hover:border-sky-400/30 hover:bg-white/12 hover:text-white"
+                  : "border-slate-200/90 bg-white text-slate-600 shadow-[0_4px_12px_-6px_rgba(11,44,95,0.2)] hover:border-[#0D62B2]/35 hover:text-[#0B2C5F]"
+              } ${isCompact ? "h-9 w-9" : "h-8 w-8 shrink-0"}`}
             >
               {sidebarCollapsed ? (
                 <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
@@ -880,19 +1041,26 @@ export function AdminDashboardClient({
           )}
         </div>
 
-        {/* Grouped Dropdown Navigation with Distinct Group Accent Colors */}
+        {/* Elevated Sculpted Group Trays with Distinct Group Accent Colors */}
         <nav
           aria-label="Admin workspace navigation"
-          className={`admin-dark-scroll flex-1 overflow-y-auto py-4 ${
-            isCompact ? "space-y-2.5 px-2" : "space-y-3.5 px-3"
-          }`}
+          className={`flex-1 overflow-y-auto py-3.5 ${
+            darkMode ? "admin-dark-scroll" : ""
+          } ${isCompact ? "space-y-2.5 px-2" : "space-y-3 px-3"}`}
         >
           {navGroups.map((grp, grpIdx) => {
             const isOpen = isCompact ? true : openGroups[grp.group] !== false;
             const groupPendingCount = grp.items.reduce((sum, it) => sum + (it.badge ?? 0), 0);
 
             return (
-              <div key={grp.group}>
+              <div
+                key={grp.group}
+                className={
+                  isCompact
+                    ? ""
+                    : "admin-nav-group-tray rounded-2xl p-2 transition-colors"
+                }
+              >
                 {isCompact ? (
                   grpIdx > 0 && (
                     <div
@@ -905,37 +1073,43 @@ export function AdminDashboardClient({
                     type="button"
                     onClick={() => toggleGroup(grp.group)}
                     aria-expanded={isOpen}
-                    className="group mb-1 flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                    className={`group flex w-full items-center justify-between rounded-xl px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                      isOpen ? "mb-1.5" : ""
+                    } ${
+                      darkMode ? "hover:bg-white/[0.05]" : "hover:bg-white/75"
+                    }`}
                   >
                     <span className="flex items-center gap-2">
                       <span
                         aria-hidden="true"
-                        className={`h-2 w-2 rounded-full ${grp.accent.dot}`}
+                        className={`h-2 w-2 rounded-full shadow-xs ${grp.accent.dot}`}
                       />
                       <span
-                        className={`text-[10.5px] font-extrabold uppercase tracking-[0.15em] ${grp.accent.headerText}`}
+                        className={`text-[10.5px] font-extrabold uppercase tracking-[0.14em] ${grp.accent.headerText}`}
                       >
                         {grp.group}
                       </span>
                     </span>
                     <span className="flex items-center gap-1.5">
                       {!isOpen && groupPendingCount > 0 && (
-                        <span className="tabular-nums rounded-full bg-white/10 px-1.5 py-0.2 text-[10px] font-bold text-white/80">
+                        <span
+                          className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${grp.accent.badgeRest}`}
+                        >
                           {groupPendingCount}
                         </span>
                       )}
                       <ChevronDown
                         aria-hidden="true"
-                        className={`h-3.5 w-3.5 text-blue-200/65 transition-transform duration-200 ${
-                          isOpen ? "rotate-0" : "-rotate-90"
-                        }`}
+                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                          darkMode ? "text-slate-400" : "text-slate-400"
+                        } ${isOpen ? "rotate-0" : "-rotate-90"}`}
                       />
                     </span>
                   </button>
                 )}
 
                 {isOpen && (
-                  <div className={isCompact ? "space-y-1.5" : "space-y-1 pl-1"}>
+                  <div className={isCompact ? "space-y-1.5" : "space-y-1"}>
                     {grp.items.map((item) => {
                       const active = activeTab === item.key;
                       return (
@@ -948,39 +1122,43 @@ export function AdminDashboardClient({
                           aria-current={active ? "page" : undefined}
                           className={
                             isCompact
-                              ? `relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                                  active
-                                    ? grp.accent.activePill
-                                    : "text-blue-100/80 hover:bg-white/10 hover:text-white"
+                              ? `relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                                  active ? grp.accent.activePill : grp.accent.hoverItem
                                 }`
-                              : `flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                                  active
-                                    ? grp.accent.activePill
-                                    : "text-blue-100/85 hover:bg-white/[0.08] hover:text-white"
+                              : `flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[13px] font-semibold transition-all duration-200 hover:-translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                                  active ? grp.accent.activePill : grp.accent.hoverItem
                                 }`
                           }
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
-                            <item.icon
-                              aria-hidden="true"
-                              className={`h-4 w-4 shrink-0 ${
-                                active ? grp.accent.iconActive : grp.accent.iconRest
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                                active ? grp.accent.iconWrapActive : grp.accent.iconWrapRest
                               }`}
-                            />
+                            >
+                              <item.icon
+                                aria-hidden="true"
+                                className={`h-4 w-4 shrink-0 ${
+                                  active ? grp.accent.iconActive : grp.accent.iconRest
+                                }`}
+                              />
+                            </span>
                             {!isCompact && <span className="truncate">{item.label}</span>}
                           </span>
 
                           {isCompact && item.badge !== undefined && item.badge > 0 && (
                             <span
                               aria-hidden="true"
-                              className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-[#071E42] ${grp.accent.dot}`}
+                              className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ${
+                                darkMode ? "ring-[#0D1B33]" : "ring-white"
+                              } ${grp.accent.dot}`}
                             />
                           )}
 
                           {!isCompact && item.badge !== undefined && (
                             <span
                               className={`tabular-nums shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
-                                active ? "bg-[#EBF3FA] text-[#0B2C5F]" : grp.accent.badgeBg
+                                active ? grp.accent.badgeActive : grp.accent.badgeRest
                               }`}
                             >
                               {item.badge}
@@ -995,81 +1173,6 @@ export function AdminDashboardClient({
             );
           })}
         </nav>
-
-        {/* Redesigned Harmonious Executive Sidebar Footer */}
-        <div
-          className={`border-t border-white/10 bg-[#05142E]/45 ${
-            isCompact ? "flex flex-col items-center gap-2 px-2 py-3.5" : "space-y-2.5 p-3.5"
-          }`}
-        >
-          {/* Compact Admin Profile + Live DB Dot */}
-          {isCompact ? (
-            <div
-              title={`${user.name} (${storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview"})`}
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] text-xs font-extrabold text-white ring-1 ring-white/12"
-            >
-              {userInitials}
-              <span
-                aria-hidden="true"
-                className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#061838] ${
-                  storageMode === "postgresql" ? "bg-emerald-400" : "bg-amber-400"
-                }`}
-              />
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-2xl bg-white/[0.06] p-2.5 ring-1 ring-white/10">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D62B2] to-[#22A7E0] text-xs font-extrabold text-white shadow-xs">
-                {userInitials}
-              </div>
-              <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-xs font-bold text-white">{user.name}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[10.5px] text-blue-200/80">
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      storageMode === "postgresql" ? "bg-emerald-400" : "bg-amber-400"
-                    }`}
-                  />
-                  <span className="truncate">
-                    {storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview Store"}
-                  </span>
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Clean Symmetric Utility Controls */}
-          <div className={isCompact ? "flex flex-col items-center gap-1.5" : "grid grid-cols-2 gap-2"}>
-            <Link
-              href="/"
-              title="Public Website"
-              aria-label={isCompact ? "Open Public Website" : undefined}
-              className={
-                isCompact
-                  ? "flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
-                  : "flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-2.5 py-2 text-[11.5px] font-semibold text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
-              }
-            >
-              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-              {!isCompact && <span>Public Site</span>}
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              title="Sign Out"
-              aria-label={isCompact ? "Sign Out" : undefined}
-              className={
-                isCompact
-                  ? "flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-rose-500/20 hover:text-rose-200 hover:ring-rose-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
-                  : "flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-2.5 py-2 text-[11.5px] font-semibold text-blue-100 ring-1 ring-white/10 transition-colors hover:bg-rose-500/20 hover:text-rose-200 hover:ring-rose-400/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
-              }
-            >
-              <LogOut aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rose-300" />
-              {!isCompact && <span>Sign Out</span>}
-            </button>
-          </div>
-        </div>
       </div>
     );
   };
@@ -1077,7 +1180,7 @@ export function AdminDashboardClient({
   const meta = TAB_META[activeTab];
 
   return (
-    <div className="flex min-h-screen bg-[#F4F7FB] text-[#0B1F3A]">
+    <div className={`admin-portal-root flex min-h-screen ${darkMode ? "admin-dark" : ""}`}>
       {/* Skip to Main Content Link */}
       <a
         href="#admin-main"
@@ -1086,10 +1189,10 @@ export function AdminDashboardClient({
         Skip to workspace content
       </a>
 
-      {/* Desktop Collapsible Navy Sidebar */}
+      {/* Desktop Floating 3D Elevated Card Sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 lg:block ${
-          sidebarCollapsed ? "w-[78px]" : "w-68"
+        className={`sticky top-0 hidden h-screen shrink-0 p-3 pr-1.5 transition-[width] duration-300 lg:block ${
+          sidebarCollapsed ? "w-[92px]" : "w-[280px]"
         }`}
       >
         {sidebarContent(false)}
@@ -1097,29 +1200,34 @@ export function AdminDashboardClient({
 
       {/* Mobile Drawer Sidebar */}
       {mobileMenuOpen && (
-        <div role="dialog" aria-modal="true" aria-label="Mobile menu" className="fixed inset-0 z-60 flex lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile menu"
+          className="fixed inset-0 z-60 flex lg:hidden"
+        >
           <div
             onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 bg-[#041128]/55 backdrop-blur-xs"
           />
-          <div className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
+          <div className="relative z-10 h-full w-72 max-w-[85vw] py-2 pr-2 shadow-2xl">
             {sidebarContent(true)}
           </div>
         </div>
       )}
 
-      {/* Main Executive Light Workspace */}
+      {/* Main Executive Workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky Frosted Glass Command Bar */}
-        <header className="glass-header sticky top-0 z-30 border-b border-slate-200/90 px-4 py-3.5 sm:px-7">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+        {/* Sticky Tactile Command Header Bar */}
+        <header className="admin-header-bar sticky top-0 z-30 px-4 py-3 sm:px-7">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0B2C5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] lg:hidden"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0B2C5F] shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] lg:hidden"
               >
                 <Menu aria-hidden="true" className="h-5 w-5" />
               </button>
@@ -1131,16 +1239,16 @@ export function AdminDashboardClient({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
               {/* Command Palette Search Trigger */}
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-[#0D62B2]/40 hover:bg-white hover:text-[#0B2C5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-[#F8FAFC] px-2.5 py-2 text-xs font-semibold text-slate-600 shadow-[0_4px_12px_-8px_rgba(11,44,95,0.2)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0D62B2]/40 hover:bg-white hover:text-[#0B2C5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
               >
                 <Search aria-hidden="true" className="h-3.5 w-3.5 text-[#0D62B2]" />
-                <span className="hidden sm:inline">Search portal…</span>
-                <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 md:inline">
+                <span className="hidden 2xl:inline">Search portal…</span>
+                <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-500 sm:inline">
                   Ctrl&nbsp;K
                 </kbd>
               </button>
@@ -1164,7 +1272,7 @@ export function AdminDashboardClient({
                       type="button"
                       aria-pressed={range === r.id}
                       onClick={() => setRange(r.id)}
-                      className={`rounded-lg px-2.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
+                      className={`rounded-lg px-2 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] ${
                         range === r.id
                           ? "bg-white text-[#0B2C5F] shadow-xs"
                           : "text-slate-600 hover:text-[#0B2C5F]"
@@ -1181,25 +1289,191 @@ export function AdminDashboardClient({
                 <button
                   type="button"
                   onClick={handleQuickExportOverview}
-                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#0B2C5F] transition-colors hover:border-[#0D62B2]/40 hover:bg-[#EBF3FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] md:inline-flex"
+                  title="Export Operations Summary CSV"
+                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-[#0B2C5F] shadow-[0_4px_12px_-8px_rgba(11,44,95,0.2)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0D62B2]/40 hover:bg-[#EBF3FA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2] xl:inline-flex"
                 >
                   <FileDown aria-hidden="true" className="h-3.5 w-3.5 text-[#0D62B2]" />
-                  Export CSV
+                  <span>CSV</span>
                 </button>
               )}
 
-              {/* Primary CTA */}
+              {/* Tactile Dark / Light Mode Toggle */}
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("jobs");
-                  setShowJobDrawer(true);
-                }}
-                className="ndu-gradient-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] focus-visible:ring-offset-2"
+                onClick={toggleDarkMode}
+                aria-pressed={darkMode}
+                aria-label={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 text-xs font-bold text-[#0B2C5F] shadow-[0_4px_12px_-8px_rgba(11,44,95,0.22)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0D62B2]/40 hover:bg-[#F4F8FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
               >
-                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">New Posting</span>
+                {darkMode ? (
+                  <>
+                    <Sun aria-hidden="true" className="h-4 w-4 text-amber-400" />
+                    <span className="hidden md:inline">Light</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon aria-hidden="true" className="h-4 w-4 text-[#0D62B2]" />
+                    <span className="hidden md:inline">Dark</span>
+                  </>
+                )}
               </button>
+
+              {/* Public Site Quick Button */}
+              <Link
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open Public Website"
+                aria-label="Open Public Website"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#0B2C5F] shadow-[0_4px_12px_-8px_rgba(11,44,95,0.22)] transition-all duration-200 hover:-translate-y-[1px] hover:border-[#0D62B2]/40 hover:bg-[#F4F8FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D62B2]"
+              >
+                <Globe aria-hidden="true" className="h-4 w-4 text-[#0D62B2]" />
+              </Link>
+
+              {/* Compact Profile Icon Trigger & Account Dropdown */}
+              <div ref={accountMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((o) => !o)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  aria-label="Account profile menu"
+                  title={`${activeAccount?.fullName ?? user.name} (${user.role.replace(/_/g, " ")})`}
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B2C5F] via-[#0D62B2] to-[#22A7E0] text-white shadow-[0_8px_18px_-8px_rgba(13,98,178,0.58),inset_0_1px_0_rgba(255,255,255,0.28)] transition-all duration-200 hover:-translate-y-[1px] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] focus-visible:ring-offset-2"
+                >
+                  <User aria-hidden="true" className="h-4 w-4" />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ${
+                      darkMode ? "ring-[#091427]" : "ring-white"
+                    } ${
+                      storageMode === "postgresql" ? "bg-emerald-500" : "bg-amber-400"
+                    }`}
+                  />
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Admin account options"
+                    className="admin-dropdown-surface absolute right-0 z-50 mt-2.5 w-76 origin-top-right rounded-2xl p-2.5"
+                  >
+                    {/* Profile Card Header */}
+                    <div className="flex items-center gap-3 rounded-xl bg-[#F4F8FD] p-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B2C5F] via-[#0D62B2] to-[#22A7E0] text-xs font-extrabold text-white shadow-sm">
+                        {userInitials}
+                      </div>
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <p className="truncate text-xs font-extrabold text-[#0B2C5F]">
+                          {activeAccount?.fullName ?? user.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                          {activeAccount?.email ?? user.email}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[#0D62B2]">
+                            {activeAccount?.employeeId ?? "NDU-HQ-001"}
+                          </span>
+                          <span className="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[9.5px] font-extrabold tracking-wider text-[#0D62B2]">
+                            {user.role.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Storage Engine Indicator */}
+                    <div className="mt-2 flex items-center justify-between rounded-xl border border-slate-100 bg-[#F8FAFC] px-3 py-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600">
+                        <Database aria-hidden="true" className="h-3.5 w-3.5 text-[#0D62B2]" />
+                        Storage Engine
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-bold ${
+                          storageMode === "postgresql"
+                            ? "text-emerald-700"
+                            : "text-amber-700"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 rounded-full ${
+                            storageMode === "postgresql"
+                              ? "bg-emerald-500"
+                              : "bg-amber-400"
+                          }`}
+                        />
+                        {storageMode === "postgresql" ? "PostgreSQL Active" : "Dev Preview"}
+                      </span>
+                    </div>
+
+                    {/* Account & Navigation Actions */}
+                    <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setActiveTab("accounts");
+                        }}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-[#F4F8FD] hover:text-[#0B2C5F]"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <UserCog aria-hidden="true" className="h-4 w-4 text-[#0D62B2]" />
+                          Account Settings
+                        </span>
+                        <span className="rounded-full bg-[#EBF3FA] px-2 py-0.5 text-[10px] font-bold text-[#0D62B2]">
+                          {teamAccounts.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          setActiveTab("settings");
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-[#F4F8FD] hover:text-[#0B2C5F]"
+                      >
+                        <Settings aria-hidden="true" className="h-4 w-4 text-[#0D62B2]" />
+                        Site Settings
+                      </button>
+
+                      <Link
+                        href="/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        role="menuitem"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-[#F4F8FD] hover:text-[#0B2C5F]"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <Globe aria-hidden="true" className="h-4 w-4 text-[#0D62B2]" />
+                          Public Website
+                        </span>
+                        <ExternalLink aria-hidden="true" className="h-3.5 w-3.5 text-slate-400" />
+                      </Link>
+                    </div>
+
+                    {/* Sign Out */}
+                    <div className="mt-2 border-t border-slate-100 pt-2">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void handleLogout();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <LogOut aria-hidden="true" className="h-4 w-4" />
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </header>
@@ -1314,6 +1588,13 @@ export function AdminDashboardClient({
             />
           )}
 
+          {activeTab === "articles" && (
+            <AdminArticlesTab
+              onNotify={notify}
+              onRequestConfirm={setConfirmState}
+            />
+          )}
+
           {activeTab === "certificates" && (
             <CertificatesTab
               certificates={certificates}
@@ -1342,6 +1623,14 @@ export function AdminDashboardClient({
               onPromoteLog={promoteChatLogToKnowledge}
               onResolveLog={handleResolveChatLog}
               onRefresh={refreshAiData}
+              onRequestConfirm={setConfirmState}
+            />
+          )}
+
+          {activeTab === "accounts" && (
+            <AdminAccountsTab
+              currentUser={user}
+              onNotify={notify}
               onRequestConfirm={setConfirmState}
             />
           )}

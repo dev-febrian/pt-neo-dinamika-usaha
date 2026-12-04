@@ -382,7 +382,7 @@ export function AdminAnalyticsOverview({
           onClick={() => onNavigateTab("certificates")}
         />
         <TactileKpiCard
-          label="NDU AI Resolution"
+          label="Neo Assistance AI"
           value={`${aiResolvedPct}%`}
           badge={`${aiKnowledge.filter((k) => k.isActive).length} KB docs`}
           badgeTone={aiUnanswered > 0 ? "amber" : "ocean"}
@@ -395,7 +395,7 @@ export function AdminAnalyticsOverview({
       {/* Row 2: Asymmetric 7:5 Bento (Interactive Analytics Chart + Approval Action Center) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left 7 Cols: Interactive Demand & Activity Analytics */}
-        <section className="card-executive flex flex-col justify-between rounded-2xl p-6 lg:col-span-7">
+        <section className="card-executive flex min-w-0 flex-col justify-between rounded-2xl p-6 lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-base font-extrabold text-[#0B2C5F]">
@@ -585,7 +585,7 @@ export function AdminAnalyticsOverview({
         </section>
 
         {/* Right 5 Cols: Approval Center — Action Required (Mercury/Linear Style) */}
-        <section className="card-executive flex flex-col justify-between rounded-2xl p-6 lg:col-span-5">
+        <section className="card-executive flex min-w-0 flex-col justify-between rounded-2xl p-6 lg:col-span-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#0B2C5F]">
@@ -666,7 +666,7 @@ export function AdminAnalyticsOverview({
       {/* Row 3: Pipeline Funnel + Recent Security Audit */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left 6 Cols: Clean Single-Label Pipeline Funnel */}
-        <section className="card-executive rounded-2xl p-6 lg:col-span-6">
+        <section className="card-executive min-w-0 rounded-2xl p-6 lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#0B2C5F]">
@@ -743,7 +743,7 @@ export function AdminAnalyticsOverview({
         </section>
 
         {/* Right 6 Cols: Recent Security Audit & Governance Pulse */}
-        <section className="card-executive rounded-2xl p-6 lg:col-span-6">
+        <section className="card-executive min-w-0 rounded-2xl p-6 lg:col-span-6">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#0B2C5F]">

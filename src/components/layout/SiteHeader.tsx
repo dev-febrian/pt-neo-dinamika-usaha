@@ -55,7 +55,7 @@ export function SiteHeader({ settings, openJobsCount = 0 }: SiteHeaderProps) {
         <div
           className={`pointer-events-auto mx-auto transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             scrolled
-              ? "floating-glass-nav max-w-5xl rounded-full px-4 py-2.5 sm:px-6"
+              ? "floating-glass-nav max-w-6xl rounded-full px-4 py-2.5 sm:px-6"
               : "glass-header max-w-full rounded-none border-b border-slate-200/80 px-4 py-3.5 shadow-[0_6px_24px_-16px_rgba(11,44,95,0.18)] sm:px-6 lg:px-8"
           }`}
         >
@@ -80,7 +80,7 @@ export function SiteHeader({ settings, openJobsCount = 0 }: SiteHeaderProps) {
             </Link>
 
             {/* Centered Navigation Links */}
-            <nav className="hidden items-center gap-6 text-sm font-semibold text-[#0B2C5F]/85 lg:flex">
+            <nav className="hidden items-center gap-5 whitespace-nowrap text-sm font-semibold text-[#0B2C5F]/85 xl:gap-6 lg:flex">
               <Link href="/#about" className="transition hover:text-[#0D62B2]">
                 {t.about}
               </Link>
@@ -92,6 +92,9 @@ export function SiteHeader({ settings, openJobsCount = 0 }: SiteHeaderProps) {
               </Link>
               <Link href="/#industries" className="transition hover:text-[#0D62B2]">
                 {t.industries}
+              </Link>
+              <Link href="/articles" className="transition hover:text-[#0D62B2]">
+                {t.articles}
               </Link>
               {settings.careersEnabled && (
                 <Link
@@ -144,7 +147,7 @@ export function SiteHeader({ settings, openJobsCount = 0 }: SiteHeaderProps) {
 
               <Link
                 href="/#inquiry"
-                className={`ndu-gradient-primary btn-light-sweep inline-flex items-center gap-1.5 rounded-full font-semibold text-white shadow-md shadow-[#0B2C5F]/25 transition-all duration-300 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] focus-visible:ring-offset-2 ${
+                className={`ndu-gradient-primary btn-light-sweep inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-semibold text-white shadow-md shadow-[#0B2C5F]/25 transition-all duration-300 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] focus-visible:ring-offset-2 ${
                   scrolled ? "px-4 py-2 text-xs" : "px-5 py-2.5 text-sm"
                 }`}
               >
@@ -203,6 +206,9 @@ export function SiteHeader({ settings, openJobsCount = 0 }: SiteHeaderProps) {
               </Link>
               <Link href="/#industries" onClick={() => setMobileOpen(false)} className="py-1.5">
                 {t.industries}
+              </Link>
+              <Link href="/articles" onClick={() => setMobileOpen(false)} className="py-1.5">
+                {t.articles}
               </Link>
               {settings.careersEnabled && (
                 <Link

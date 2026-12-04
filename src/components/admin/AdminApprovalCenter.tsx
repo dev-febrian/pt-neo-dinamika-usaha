@@ -175,7 +175,7 @@ export function AdminApprovalCenter({
                 Queue 1 · Client Operations
               </p>
               <p className="truncate text-xs text-slate-600">
-                New Survey Inquiries &amp; NDU AI Client Gaps
+                New Survey Inquiries &amp; Neo Assistance AI Gaps
               </p>
             </div>
           </div>
@@ -213,7 +213,7 @@ export function AdminApprovalCenter({
           aria-labelledby="approval-lane-ops"
           className="card-executive flex flex-col overflow-hidden rounded-2xl"
         >
-          <div className="border-b border-slate-100 bg-gradient-to-r from-[#F4F9FF] to-white p-5">
+          <div className="admin-lane-header-ocean border-b border-slate-100 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#0D62B2]" aria-hidden="true" />
@@ -350,7 +350,7 @@ export function AdminApprovalCenter({
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <StatusBadge status="UNANSWERED" label="NDU AI Gap" tone="amber" />
+                          <StatusBadge status="UNANSWERED" label="Neo Assistance AI Gap" tone="amber" />
                           <span className="tabular-nums text-[11px] text-slate-500">
                             {formatAdminDateTime(log.createdAt)}
                           </span>
@@ -395,7 +395,7 @@ export function AdminApprovalCenter({
           aria-labelledby="approval-lane-hr"
           className="card-executive flex flex-col overflow-hidden rounded-2xl"
         >
-          <div className="border-b border-slate-100 bg-gradient-to-r from-emerald-50/60 to-white p-5">
+          <div className="admin-lane-header-emerald border-b border-slate-100 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />

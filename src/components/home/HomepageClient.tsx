@@ -7,7 +7,6 @@ import {
   Anchor,
   ArrowRight,
   ArrowUpRight,
-  Briefcase,
   Building2,
   CheckCircle2,
   Clock,
@@ -33,6 +32,8 @@ import { FieldActivitiesGallery } from "@/components/home/FieldActivitiesGallery
 import { FullScopeCarousel } from "@/components/home/FullScopeCarousel";
 import { LegalsCardStack } from "@/components/home/LegalsCardStack";
 import { ClientsShowcase } from "@/components/home/ClientsShowcase";
+import { ArticlesSection } from "@/components/home/ArticlesSection";
+import { CompanyFaqSection } from "@/components/home/CompanyFaqSection";
 import { WordRevealHeading } from "@/components/motion/WordRevealHeading";
 import { MotionCard } from "@/components/motion/MotionCard";
 import { AnimatedCounter } from "@/components/motion/AnimatedCounter";
@@ -40,11 +41,10 @@ import { FloatingDispatchWidget } from "@/components/motion/FloatingDispatchWidg
 import { COPY, useLocale } from "@/lib/i18n";
 import { useHomepageServices } from "@/lib/homepage-services-store";
 import { OFFICIAL_OFFICES_AND_CONTACTS } from "@/lib/company-profile";
-import type { JobPostingDTO, SiteSettingDTO } from "@/lib/types";
+import type { SiteSettingDTO } from "@/lib/types";
 
 interface HomepageClientProps {
   settings: SiteSettingDTO;
-  featuredJobs: JobPostingDTO[];
 }
 
 const EXECUTIVE_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -300,7 +300,7 @@ const INDUSTRIES = [
   },
 ];
 
-export function HomepageClient({ settings, featuredJobs }: HomepageClientProps) {
+export function HomepageClient({ settings }: HomepageClientProps) {
   const { locale } = useLocale();
   const t = COPY[locale];
   const managedServices = useHomepageServices();
@@ -715,6 +715,11 @@ export function HomepageClient({ settings, featuredJobs }: HomepageClientProps) 
       </section>
 
       {/* =========================================================
+          SECTION 6.4: ARTICLES & COMPANY INSIGHTS (Featured + Compact Feed, Max 6)
+         ========================================================= */}
+      <ArticlesSection />
+
+      {/* =========================================================
           SECTION 6.5: LEGALS & LICENSES (Scrollable Card Stack)
          ========================================================= */}
       <LegalsCardStack />
@@ -725,78 +730,9 @@ export function HomepageClient({ settings, featuredJobs }: HomepageClientProps) 
       <ClientsShowcase />
 
       {/* =========================================================
-          SECTION 7: LIVE CAREERS SHOWCASE
+          SECTION 7: COMPANY FAQ (Centered 2-Column Editorial Accordion)
          ========================================================= */}
-      {settings.careersEnabled && (
-        <section className="bg-white py-20 lg:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0D62B2]">
-                  {t.careers.eyebrow}
-                </p>
-                <WordRevealHeading
-                  key={`car-${locale}`}
-                  as="h2"
-                  text={t.careers.heading}
-                  className="mt-2 text-3xl font-extrabold tracking-tight text-[#0B2C5F] sm:text-4xl"
-                />
-              </div>
-              <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/careers"
-                  className="inline-flex items-center gap-2 rounded-full border border-[#0D62B2]/30 bg-[#EBF3FA] px-5 py-2.5 text-sm font-bold text-[#0B2C5F] transition hover:bg-[#0D62B2] hover:text-white"
-                >
-                  <Briefcase className="h-4 w-4" />
-                  {t.careers.viewAll} ({featuredJobs.length})
-                </Link>
-              </motion.div>
-            </div>
-
-            {featuredJobs.length === 0 ? (
-              <div className="mt-8 rounded-2xl border border-slate-200 bg-[#F4F7FB] p-10 text-center text-sm text-slate-500">
-                {t.careers.empty}
-              </div>
-            ) : (
-              <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {featuredJobs.slice(0, 3).map((job, idx) => (
-                  <MotionCard key={job.id} delay={idx * 0.12} className="h-full rounded-2xl">
-                    <Link
-                      href={`/careers?job=${job.slug}`}
-                      className="card-executive group relative z-20 flex h-full flex-col justify-between rounded-2xl p-6"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="rounded-full bg-[#EBF3FA] px-3 py-1 font-bold text-[#0D62B2]">
-                            {job.department}
-                          </span>
-                          <span className="font-semibold text-slate-600">
-                            {job.employmentType.replace("_", " ")}
-                          </span>
-                        </div>
-                        <h3 className="mt-4 text-lg font-extrabold text-[#0B2C5F] transition group-hover:text-[#0D62B2]">
-                          {job.title}
-                        </h3>
-                        <p className="mt-2 line-clamp-2 text-sm text-slate-600">{job.summary}</p>
-                      </div>
-
-                      <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-xs">
-                        <span className="inline-flex items-center gap-1.5 text-slate-500">
-                          <MapPin className="h-3.5 w-3.5 text-[#22A7E0]" />
-                          <span className="line-clamp-1">{job.location}</span>
-                        </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-bold text-[#0D62B2]">
-                          {t.careers.apply} <ArrowRight className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                    </Link>
-                  </MotionCard>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
+      <CompanyFaqSection />
 
       {/* =========================================================
           SECTION 8: 3-COLOR GRADIENT CTA & SURVEY INQUIRY FORM

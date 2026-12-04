@@ -107,7 +107,7 @@ function buildRefusal(isId: boolean): AssistantReply {
       locale: "id",
       mode: "knowledge-engine",
       answer:
-        "Maaf, pertanyaan tersebut berada di luar konteks **PT. Neo Dinamika Usaha** atau belum tercakup dalam dokumentasi resmi kami. Saya adalah Asisten Virtual resmi PT. Neo Dinamika Usaha yang khusus membantu informasi profil perusahaan, sektor industri ekspor–impor, layanan survei maritim & laboratorium, protokol kerja, cakupan pelabuhan Indonesia, verifikasi sertifikat, lowongan kerja, serta kontak resmi.\n\n*(Pertanyaan Anda telah dicatat agar tim kami dapat mengevaluasi apakah materi ini perlu ditambahkan ke Knowledge Base resmi.)*",
+        "Maaf, pertanyaan tersebut berada di luar konteks **PT. Neo Dinamika Usaha** atau belum tercakup dalam dokumentasi resmi kami. Saya adalah **Neo Assistance AI**, Asisten Virtual resmi PT. Neo Dinamika Usaha yang khusus membantu informasi profil perusahaan, sektor industri ekspor–impor, layanan survei maritim & laboratorium, protokol kerja, cakupan pelabuhan Indonesia, verifikasi sertifikat, lowongan kerja, serta kontak resmi.\n\n*(Pertanyaan Anda telah dicatat agar tim kami dapat mengevaluasi apakah materi ini perlu ditambahkan ke Knowledge Base resmi.)*",
       suggestions: [
         "PT ini tentang apa & di industri apa?",
         "Apa saja 7 layanan utamanya?",
@@ -124,7 +124,7 @@ function buildRefusal(isId: boolean): AssistantReply {
     locale: "en",
     mode: "knowledge-engine",
     answer:
-      "I'm sorry, that question is outside the scope of **PT. Neo Dinamika Usaha** or not yet covered in our official knowledge base. I specialize strictly in our company profile, export–import industries served, marine survey & laboratory services, verification protocol, Indonesian port coverage, certificate verification, careers, and official contacts.\n\n*(Your inquiry has been logged so our team can review whether new documentation should be added.)*",
+      "I'm sorry, that question is outside the scope of **PT. Neo Dinamika Usaha** or not yet covered in our official knowledge base. I am **Neo Assistance AI**, specializing strictly in our company profile, export–import industries served, marine survey & laboratory services, verification protocol, Indonesian port coverage, certificate verification, careers, and official contacts.\n\n*(Your inquiry has been logged so our team can review whether new documentation should be added.)*",
     suggestions: [
       "What does PT. Neo Dinamika Usaha do?",
       "Difference between Draft, Bunker & Tally Survey?",
@@ -644,7 +644,7 @@ function buildSystemPrompt(ctx: AssistantContextData): string {
     ? `\nMatched Official Certificate from Registry:\n- No: ${ctx.matchedCertificate.certificateNo}\n- Status: ${ctx.matchedCertificate.status}\n- Survey: ${ctx.matchedCertificate.serviceType}\n- Vessel/Batch: ${ctx.matchedCertificate.vesselOrBatch}\n- Commodity: ${ctx.matchedCertificate.commodity}\n- Port: ${ctx.matchedCertificate.portLocation}\n- Issued: ${ctx.matchedCertificate.issuedDate}`
     : "";
 
-  return `You are the official Corporate Virtual Assistant for ${ctx.settings.companyName}.
+  return `You are Neo Assistance AI, the official Corporate Virtual Assistant for ${ctx.settings.companyName}.
 STRICT RULES (NEVER VIOLATE):
 1. ONLY answer questions directly related to ${ctx.settings.companyName} (company profile, industries served, marine/cargo survey & inspection services, laboratory analysis, technical consulting, workflow protocol, international standards, Indonesian port coverage, certificate verification, careers/jobs, quotation process, operating hours, and official contact details).
 2. If the user asks ANYTHING outside ${ctx.settings.companyName}, politely decline and explain that you only answer questions about ${ctx.settings.companyName}.

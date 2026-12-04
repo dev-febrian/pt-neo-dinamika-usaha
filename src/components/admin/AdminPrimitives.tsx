@@ -362,7 +362,7 @@ export function AdminSlideOver({
             style={{ overscrollBehavior: "contain" }}
             className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200/80 bg-[#FAFDFE] px-6 py-5">
+            <div className="admin-panel-header flex items-start justify-between gap-4 border-b border-slate-200/80 px-6 py-5">
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-extrabold text-[#0B2C5F]">{title}</h2>
                 {subtitle && (
@@ -474,7 +474,7 @@ export function AdminCommandPalette({
             style={{ overscrollBehavior: "contain" }}
             className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
           >
-            <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3.5 transition-colors focus-within:border-[#0D62B2] focus-within:bg-[#FAFDFE]">
+            <div className="admin-panel-header flex items-center gap-3 border-b border-slate-200 px-4 py-3.5 transition-colors focus-within:border-[#0D62B2]">
               <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-[#0D62B2]" />
               <input
                 ref={inputRef}

@@ -259,7 +259,7 @@ export function SettingsTab({
 
           {/* Active Services List */}
           <div className="card-executive overflow-hidden rounded-2xl">
-            <div className="border-b border-slate-100 bg-[#FAFDFE] px-5 py-3.5">
+            <div className="admin-panel-header border-b border-slate-100 px-5 py-3.5">
               <h3 className="text-sm font-extrabold text-[#0B2C5F]">
                 Active Homepage Service Portfolio ({services.length})
               </h3>

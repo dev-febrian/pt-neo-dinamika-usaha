@@ -33,7 +33,7 @@ export default async function HomePage() {
     <>
       <SiteHeader settings={settings} openJobsCount={publishedJobs.length} />
       <main id="main-content">
-        <HomepageClient settings={settings} featuredJobs={publishedJobs} />
+        <HomepageClient settings={settings} />
       </main>
       <SiteFooter settings={settings} />
     </>

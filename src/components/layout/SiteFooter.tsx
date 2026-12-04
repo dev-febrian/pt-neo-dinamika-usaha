@@ -344,6 +344,11 @@ export function SiteFooter({ settings }: { settings: SiteSettingDTO }) {
                   {tf.links.clients}
                 </Link>
               </li>
+              <li>
+                <Link href="/articles" className="transition hover:text-white">
+                  {tf.links.articles}
+                </Link>
+              </li>
               {settings.careersEnabled && (
                 <li>
                   <Link href="/careers" className="transition hover:text-white">

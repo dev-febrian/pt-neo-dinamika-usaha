@@ -109,8 +109,8 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
 
   const initialGreeting =
     locale === "id"
-      ? `Halo! Saya **NDU AI**, Asisten Virtual resmi **${settings.companyName}**. Tanyakan apa saja tentang layanan survei maritim, pelabuhan, verifikasi sertifikat, lowongan kerja, atau kontak kami.`
-      : `Hello! I'm **NDU AI**, the official Virtual Assistant for **${settings.companyName}**. Ask me anything about our marine survey services, port coverage, certificate verification, careers, or official contacts.`;
+      ? `Halo! Saya **Neo Assistance AI**, Asisten Virtual resmi **${settings.companyName}**. Tanyakan apa saja tentang layanan survei maritim, pelabuhan, verifikasi sertifikat, lowongan kerja, atau kontak kami.`
+      : `Hello! I'm **Neo Assistance AI**, the official Virtual Assistant for **${settings.companyName}**. Ask me anything about our marine survey services, port coverage, certificate verification, careers, or official contacts.`;
 
   const defaultSuggestions =
     locale === "id"
@@ -250,7 +250,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
         {open && (
           <motion.div
             role="dialog"
-            aria-label="NDU AI Assistant"
+            aria-label="Neo Assistance AI"
             initial={{ opacity: 0, y: 20, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.94 }}
@@ -271,7 +271,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
                   </div>
                   <div className="leading-tight">
                     <p className="text-sm font-extrabold tracking-tight text-white">
-                      NDU AI Assistant
+                      Neo Assistance AI
                     </p>
                     <p className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] text-blue-100">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
@@ -284,7 +284,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Close AI Assistant"
+                  aria-label="Close Neo Assistance AI"
                   className="rounded-full bg-white/10 p-1.5 text-white transition hover:bg-white/25"
                 >
                   <X className="h-4 w-4" />
@@ -297,7 +297,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
               ref={scrollRef}
               role="log"
               aria-live="polite"
-              aria-label="NDU AI Conversation"
+              aria-label="Neo Assistance AI Conversation"
               data-lenis-prevent
               className="flex-1 space-y-3.5 overflow-y-auto bg-[#F8FAFD] px-4 py-4 text-xs"
             >
@@ -397,8 +397,8 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
                 maxLength={500}
                 aria-label={
                   locale === "id"
-                    ? "Tulis pertanyaan untuk NDU AI Assistant"
-                    : "Write a message to NDU AI Assistant"
+                    ? "Tulis pertanyaan untuk Neo Assistance AI"
+                    : "Write a message to Neo Assistance AI"
                 }
                 placeholder={
                   locale === "id"
@@ -444,12 +444,12 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
               className="block pr-5 text-left"
             >
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D62B2]">
-                NDU AI Assistant
+                Neo Assistance AI
               </p>
               <p className="mt-1 text-xs font-semibold leading-relaxed text-[#0B2C5F]">
                 {locale === "id"
-                  ? "Halo! Apakah ada yang bisa saya bantu mengenai PT. Neo Dinamika Usaha?"
-                  : "Hi! Can I help you with anything about PT. Neo Dinamika Usaha?"}
+                  ? "Halo! Neo Assistance AI siap membantu informasi seputar PT. Neo Dinamika Usaha."
+                  : "Hi! Neo Assistance AI is ready to help with PT. Neo Dinamika Usaha information."}
               </p>
             </button>
           </motion.div>
@@ -460,7 +460,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
       <div className="group relative flex items-center">
         {!open && !showProactiveGreeting && (
           <span className="pointer-events-none mr-3 hidden translate-x-2 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-bold text-[#0B2C5F] opacity-0 shadow-lg shadow-[#0B2C5F]/10 backdrop-blur-md transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100 sm:inline-block">
-            NDU AI Assistant
+            Neo Assistance AI
           </span>
         )}
         <div className="relative h-14 w-14">
@@ -472,7 +472,7 @@ export function FloatingDispatchWidget({ settings }: { settings: SiteSettingDTO 
               setOpen((prev) => !prev);
             }}
             aria-expanded={open}
-            aria-label={open ? "Close NDU AI Assistant" : "Open NDU AI Assistant"}
+            aria-label={open ? "Close Neo Assistance AI" : "Open Neo Assistance AI"}
             whileHover={{ scale: 1.07, y: -2 }}
             whileTap={{ scale: 0.94 }}
             transition={{ duration: 0.35, ease: EXECUTIVE_EASE }}

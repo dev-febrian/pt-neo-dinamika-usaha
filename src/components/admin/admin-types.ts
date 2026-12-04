@@ -20,8 +20,10 @@ export type AdminTabKey =
   | "inquiries"
   | "applicants"
   | "jobs"
+  | "articles"
   | "certificates"
   | "ai"
+  | "accounts"
   | "settings"
   | "audit";
 

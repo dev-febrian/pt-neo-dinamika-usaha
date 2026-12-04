@@ -142,7 +142,7 @@ export function CertificatesTab({
               Official Survey Certificates Registry
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
-              Issue, verify, or revoke certificates queried by overseas buyers, L/C banks, and NDU AI.
+              Issue, verify, or revoke certificates queried by overseas buyers, L/C banks, and Neo Assistance AI.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -265,7 +265,7 @@ export function CertificatesTab({
                     onRequestConfirm({
                       title: `Delete certificate ${cert.certificateNo}?`,
                       description:
-                        "Removing this certificate permanently erases it from public verification and NDU AI lookups. Consider setting status to REVOKED instead if you want an audit trail.",
+                        "Removing this certificate permanently erases it from public verification and Neo Assistance AI lookups. Consider setting status to REVOKED instead if you want an audit trail.",
                       confirmLabel: "Delete Certificate",
                       tone: "danger",
                       onConfirm: () => onDeleteCertificate(cert.id),
@@ -284,7 +284,7 @@ export function CertificatesTab({
       <AdminSlideOver
         open={showDrawer}
         title="Register Official Survey Certificate"
-        subtitle="Immediately verifiable via NDU AI Assistant and /api/certificates/verify."
+        subtitle="Immediately verifiable via Neo Assistance AI and /api/certificates/verify."
         onClose={() => setShowDrawer(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -476,7 +476,7 @@ export function AiTrainingTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-[#0B2C5F]">
-              NDU AI Self-Maintenance &amp; Knowledge Base
+              Neo Assistance AI Self-Maintenance &amp; Knowledge Base
             </h2>
             <p className="mt-0.5 text-xs text-slate-600">
               Monitor visitor chat logs and train bilingual official answers without touching code.
@@ -670,7 +670,7 @@ export function AiTrainingTab({
                     onRequestConfirm({
                       title: `Delete “${entry.title}”?`,
                       description:
-                        "This document will be permanently removed from NDU AI Assistant responses.",
+                        "This document will be permanently removed from Neo Assistance AI responses.",
                       confirmLabel: "Delete Document",
                       tone: "danger",
                       onConfirm: () => onDeleteKnowledge(entry.id),
@@ -690,13 +690,13 @@ export function AiTrainingTab({
       <AdminSlideOver
         open={showKbDrawer}
         title={promotingLogId ? "Train AI from Visitor Question" : "Add Knowledge Base Document"}
-        subtitle="Provide bilingual answers so NDU AI responds accurately in both EN and ID."
+        subtitle="Provide bilingual answers so Neo Assistance AI responds accurately in both EN and ID."
         onClose={() => setShowKbDrawer(false)}
       >
         <form onSubmit={onCreateKnowledge} className="space-y-4">
           <div className="flex items-center gap-2 rounded-xl border border-[#BFD8F6] bg-[#EEF5FC] px-3.5 py-2.5 text-xs font-semibold text-[#0B2C5F]">
             <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0 text-[#0D62B2]" />
-            <span>Changes activate immediately in the public NDU AI widget.</span>
+            <span>Changes activate immediately in the public Neo Assistance AI widget.</span>
           </div>
 
           <div>
@@ -776,7 +776,7 @@ export function AiTrainingTab({
             disabled={busy}
             className="ndu-gradient-primary w-full rounded-full px-6 py-3 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22A7E0] disabled:opacity-60"
           >
-            {busy ? "Saving Knowledge…" : "Save & Activate in NDU AI"}
+            {busy ? "Saving Knowledge…" : "Save & Activate in Neo Assistance AI"}
           </button>
         </form>
       </AdminSlideOver>
